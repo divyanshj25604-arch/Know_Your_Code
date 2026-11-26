@@ -11,6 +11,8 @@ import {
   buildFunction,
   buildModule,
   noteTarget,
+  targetLocation,
+  withEdgeTargets,
 } from './graphModel';
 
 const none = () => 0;
@@ -128,6 +130,15 @@ describe('graph builders draw only what the analysis found', () => {
     expect(db).toMatchObject({ kind: 'database', provenance: 'pattern' });
     expect(b.nodes.find((n) => n.label === 'express')).toMatchObject({ kind: 'package' });
     expect(b.nodes.every((n) => n.kind !== 'module' || n.canDrill)).toBe(true);
+  });
+
+  it('every edge is selectable: aggregated edges get a link target with their first location', () => {
+    const b = withEdgeTargets(buildApplication(arch, fg, none));
+    for (const e of b.edges) expect(b.targets.has(e.id), e.id).toBe(true);
+    const md = b.targets.get('md:ctl>svc')!;
+    expect(md).toMatchObject({ kind: 'link', provenance: 'verified', path: 'src/controllers/a.js', line: 1 });
+    expect(md.kind === 'link' && md.label).toBe('controllers → services: imports ×2');
+    expect(targetLocation(b.targets.get('mp:svc>mongoose')!)).toEqual({ path: 'src/services/s.js', line: 4 });
   });
 
   it('module level: its files, combined relationship labels, other modules as single nodes', () => {

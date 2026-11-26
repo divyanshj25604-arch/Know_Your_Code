@@ -64,7 +64,7 @@ describe('transactional, idempotent imports (P0.4)', () => {
   });
 
   it('a failed SHA re-import succeeds on the same snapshot, with the error cleared and expiry refreshed', async () => {
-    h.gh.add('acme', 'flip', await buildTarGz([{ name: 'main.py', content: 'print(1)' }]));
+    h.gh.add('acme', 'flip', await buildTarGz([{ name: 'main.go', content: 'package main' }]));
     const first = await importAt('flip');
     expect(await snapRow(first.snapshotId)).toMatchObject({
       status: 'failed',

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Overview as OverviewData } from '@kyc/contracts';
+import type { Overview as OverviewData, StackCategory } from '@kyc/contracts';
 import { SKIP_REASON_COPY } from '../lib/skip';
 import { Inline } from '../lib/inline';
 import { ProvenanceTag } from './ui';
@@ -8,6 +8,17 @@ import { ProvenanceTag } from './ui';
  * "What is this project?" (Project mode): the summary, what it is made of (verified facts), and where to start. The
  * AI summary is labelled as such and the facts never depend on it.
  */
+const CATEGORY: Record<StackCategory, string> = {
+  framework: 'framework',
+  ui: 'user interface',
+  data: 'data and storage',
+  library: 'library',
+  testing: 'testing',
+  tooling: 'build tooling',
+  language: 'language',
+};
+const TOOLING: StackCategory[] = ['testing', 'tooling', 'language'];
+
 export function Overview({
   data,
   onOpen,
@@ -17,6 +28,8 @@ export function Overview({
 }) {
   const [showSkipped, setShowSkipped] = useState(false);
   const f = data.facts;
+  const main = (f.stack ?? []).filter((t) => !TOOLING.includes(t.category));
+  const tools = (f.stack ?? []).filter((t) => TOOLING.includes(t.category));
   const langs = Object.entries(f.languages).sort((a, b) => b[1] - a[1]);
   return (
     <section className="section overview" id="overview" aria-labelledby="ov-h">
@@ -68,10 +81,35 @@ export function Overview({
             What it's made of <ProvenanceTag kind="verified" />
           </h3>
           <dl className="facts">
-            <div>
-              <dt>Frameworks</dt>
-              <dd>{f.frameworks.length ? f.frameworks.join(', ') : 'none detected from package.json'}</dd>
-            </div>
+            {f.stack ? (
+              <>
+                <div>
+                  <dt>Frameworks</dt>
+                  <dd>
+                    {main.length
+                      ? main.map((t, i) => (
+                          <span key={t.name}>
+                            {i > 0 && ', '}
+                            {t.name}
+                            {t.status === 'declared' && <span className="muted"> (declared)</span>}
+                          </span>
+                        ))
+                      : 'none detected'}
+                  </dd>
+                </div>
+                {tools.length > 0 && (
+                  <div>
+                    <dt>Testing and tooling</dt>
+                    <dd>{tools.map((t) => t.name).join(', ')}</dd>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div>
+                <dt>Frameworks</dt>
+                <dd>{f.frameworks.length ? f.frameworks.join(', ') : 'none detected from package.json'}</dd>
+              </div>
+            )}
             <div>
               <dt>Languages</dt>
               <dd>{langs.length ? langs.map(([l, n]) => `${l} ${n}`).join(' · ') : 'none detected'}</dd>
@@ -102,6 +140,33 @@ export function Overview({
               </dd>
             </div>
           </dl>
+          {f.stack && (
+            <details className="stack-how">
+              <summary className="small">How this was detected</summary>
+              <p className="small muted">
+                From {f.manifests?.length ?? 0} package.json file{f.manifests?.length === 1 ? '' : 's'} and
+                the imports the parser found. <strong>Used</strong> means analysed code imports it;{' '}
+                <strong>declared</strong> means it is only listed in a package.json.
+              </p>
+              <ul className="bare-list stack-list" aria-label="Detected technologies">
+                {f.stack.map((t) => (
+                  <li key={t.name}>
+                    <span className="mono">{t.name}</span>{' '}
+                    <span className={`tag ${t.status === 'used' ? 'tag-verified' : 'tag-pattern'}`}>
+                      {t.status === 'used'
+                        ? `used in ${t.importedBy} file${t.importedBy === 1 ? '' : 's'}`
+                        : 'declared'}
+                    </span>{' '}
+                    <span className="small muted">
+                      {CATEGORY[t.category]}
+                      {t.declaredIn.length > 0 && <> · in {t.declaredIn.join(', ')}</>}
+                      {t.devOnly && ' · dev only'}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
         </section>
       </div>
 

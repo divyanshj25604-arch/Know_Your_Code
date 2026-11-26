@@ -1,5 +1,6 @@
 import { parentPort } from 'node:worker_threads';
 import { analyse, type AnalyseOptions, type AnalysisInput, type AnalysisResult } from '@kyc/core';
+import { loadPythonParser } from './python';
 
 /**
  * Worker-thread entry: run the (CPU-heavy, synchronous-in-parts) analysis off the API's event loop.
@@ -18,8 +19,10 @@ if (parentPort) {
   const port = parentPort;
   port.once('message', async (req: WorkerRequest) => {
     try {
+      const parsePython = req.files.some((f) => f.path.endsWith('.py')) ? await loadPythonParser() : null;
       const result = await analyse(req.files, {
         ...req.opts,
+        ...(parsePython ? { parsePython } : {}),
         onProgress: (done, total) =>
           port.postMessage({ type: 'progress', done, total } satisfies WorkerMessage),
       });

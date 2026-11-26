@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import type { AnnotationView } from '@kyc/contracts';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { AnnotationView, SymbolSearchView } from '@kyc/contracts';
 import { FlowWalkthrough } from '../flows/FlowWalkthrough';
 import { GraphCanvas, PROV_WORD, type Prov } from '../graph/GraphCanvas';
 import { EmptyState, ErrorState, ProvenanceTag, Skeleton } from '../ui';
@@ -17,6 +17,7 @@ import {
   noteTarget,
   STEP_KIND,
   targetLocation,
+  withEdgeTargets,
   type Built,
   type Target,
 } from './graphModel';
@@ -109,6 +110,9 @@ export function GraphPanel({
   const [filter, setFilter] = useState('');
   const [picked, setPicked] = useState<{ id: string; stamp: string } | null>(null);
   const [pickedEdge, setPickedEdge] = useState<string | null>(null);
+  // Repository-wide declaration search, next to the in-graph name filter.
+  const [found, setFound] = useState<SymbolSearchView['results'] | null>(null);
+  const searchRef = useRef<HTMLInputElement | null>(null);
   const [tab, setTab] = useState<'details' | 'notes'>('details');
   const [depPin, setDepPin] = useState<string | null>(null);
   const [fnPin, setFnPin] = useState<string | null>(null);
@@ -157,19 +161,23 @@ export function GraphPanel({
 
   const notes = ann.count;
   const built: Built | null = useMemo(() => {
-    if (view === 'architecture') {
-      if (drill.level === 'app')
-        return arch.data?.available ? buildApplication(arch.data, fg.data, notes) : null;
-      if (drill.level === 'module')
-        return arch.data && fg.data ? buildModule(arch.data, fg.data, drill.key, notes, kinds) : null;
-      return outline.data && outline.data.path === drill.path
-        ? buildFile(outline.data, notes, showUnknown)
-        : null;
+    const b = buildRaw();
+    return b ? withEdgeTargets(b) : null;
+    function buildRaw(): Built | null {
+      if (view === 'architecture') {
+        if (drill.level === 'app')
+          return arch.data?.available ? buildApplication(arch.data, fg.data, notes) : null;
+        if (drill.level === 'module')
+          return arch.data && fg.data ? buildModule(arch.data, fg.data, drill.key, notes, kinds) : null;
+        return outline.data && outline.data.path === drill.path
+          ? buildFile(outline.data, notes, showUnknown)
+          : null;
+      }
+      if (view === 'dependencies')
+        return fg.data && depFocus ? buildDependencies(fg.data, depFocus, notes, kinds) : null;
+      if (view === 'functions') return rel.data?.symbol ? buildFunction(rel.data, notes, showUnknown) : null;
+      return flow.data ? buildFlow(flow.data, notes, dbCalls) : null;
     }
-    if (view === 'dependencies')
-      return fg.data && depFocus ? buildDependencies(fg.data, depFocus, notes, kinds) : null;
-    if (view === 'functions') return rel.data?.symbol ? buildFunction(rel.data, notes, showUnknown) : null;
-    return flow.data ? buildFlow(flow.data, notes, dbCalls) : null;
   }, [
     view,
     drill,
@@ -270,6 +278,59 @@ export function GraphPanel({
     const t = built?.targets.get(id);
     setPickedEdge(id);
     if (t) onOpenTarget(t);
+  };
+
+  useEffect(() => {
+    const q = filter.trim();
+    if (q.length < 2) {
+      setFound(null);
+      return;
+    }
+    const ctl = new AbortController();
+    const t = setTimeout(() => {
+      api
+        .searchSymbols(snapshotId, q, ctl.signal)
+        .then((r) => setFound(r.results))
+        .catch(() => setFound(null));
+    }, 200);
+    return () => {
+      clearTimeout(t);
+      ctl.abort();
+    };
+  }, [filter, snapshotId]);
+
+  // "/" focuses the search from anywhere in the graph panel (not while typing elsewhere).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (
+        el &&
+        (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.closest('.cm-editor'))
+      )
+        return;
+      e.preventDefault();
+      searchRef.current?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const openFound = (r: SymbolSearchView['results'][number]) => {
+    setFilter('');
+    setFound(null);
+    const t: Target = {
+      kind: 'symbol',
+      id: r.id,
+      key: r.key,
+      name: r.name,
+      path: r.path,
+      line: r.startLine,
+      endLine: r.endLine,
+    };
+    onOpenTarget(t);
+    setFnPin(r.id);
+    onView('functions');
   };
 
   // ------------------------------------------------------------------ header: views, level, filters
@@ -381,14 +442,43 @@ export function GraphPanel({
             </button>
           ))}
         </div>
-        <input
-          className="graph-filter"
-          type="search"
-          aria-label="Find in graph"
-          placeholder="Find in graph"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        />
+        <div className="graph-search">
+          <input
+            ref={searchRef}
+            className="graph-filter"
+            type="search"
+            aria-label="Find in graph or repository"
+            placeholder="Find ( / )"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && found?.[0]) openFound(found[0]);
+              if (e.key === 'Escape') setFilter('');
+            }}
+          />
+          {found && filter.trim().length >= 2 && (
+            <div className="graph-search-results" role="listbox" aria-label="Declarations in this repository">
+              <p className="small muted">
+                {found.length ? 'In this repository (Enter opens the first)' : 'No declaration matches.'}
+              </p>
+              {found.slice(0, 8).map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  role="option"
+                  aria-selected={false}
+                  className="graph-search-item"
+                  onClick={() => openFound(r)}
+                >
+                  <span className="mono">{r.qualifiedName}</span>
+                  <span className="small muted">
+                    {r.kind} · {r.path}:{r.startLine}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
       <div className="graph-sub">
         {view === 'architecture' && (
@@ -687,7 +777,7 @@ function Details({
               ? `${STEP_KIND[t.step.kind]}: ${t.step.label}`
               : t.label;
   const prov: Prov | null =
-    t.kind === 'relation'
+    t.kind === 'relation' || t.kind === 'link'
       ? t.provenance
       : t.kind === 'step'
         ? t.step.provenance
@@ -720,7 +810,22 @@ function Details({
         <p className="small">
           {t.database
             ? 'A database client, judged by its name: the calls into it are verified, that they reach a database is likely.'
-            : 'An npm package your code calls. Its own code is not part of this analysis.'}
+            : 'An installed package (npm or PyPI) your code calls. Its own code is not part of this analysis.'}
+        </p>
+      )}
+      {t.kind === 'link' && (
+        <p className="small">
+          {t.detail}
+          {t.path && t.line ? (
+            <>
+              {' '}
+              First at{' '}
+              <span className="mono">
+                {t.path}:{t.line}
+              </span>
+              .
+            </>
+          ) : null}
         </p>
       )}
       {t.kind === 'unknown' && <p className="small">Why: {t.reason}.</p>}

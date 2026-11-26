@@ -5,7 +5,7 @@ import { EmptyState, ProvenanceTag, Skeleton } from '../ui';
 import { queries } from '../../state/queryCache';
 
 /**
- * Request flows (P3.2): every Express route the analysis found, from the client call (when one matches) through
+ * Request flows (P3.2): every web route the analysis found (Express, Flask, FastAPI, Django), from the client call (when one matches) through
  * middleware and the handler down the verified call graph. Each opens in the step-by-step walkthrough.
  */
 export function FlowList({
@@ -65,7 +65,8 @@ export function FlowList({
         </EmptyState>
       ) : view.flows.length === 0 ? (
         <EmptyState title="No request flows found">
-          Flows are discovered for Express apps, and no Express routes were found in this code.
+          Flows are discovered for Express, Flask, FastAPI and Django apps, and no routes were found in this
+          code.
         </EmptyState>
       ) : (
         <ul className="arch-map">

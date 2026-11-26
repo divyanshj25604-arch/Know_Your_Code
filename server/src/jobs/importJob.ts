@@ -9,6 +9,8 @@ import {
   KycError,
   readPathAliases,
   buildOverview,
+  importedPackages,
+  isManifest,
   detectModules,
   discoverFlows,
   type AnalysisResult,
@@ -114,7 +116,7 @@ interface Fetched {
 const CONFIG_FILES = new Set(['tsconfig.json', 'jsconfig.json', 'package.json']);
 const byPath = (a: { path: string }, b: { path: string }) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 
-/** No JavaScript or TypeScript worth analysing: the same rule for every source. */
+/** No JavaScript, TypeScript or Python worth analysing: the same rule for every source. */
 function assertSupported(extracted: ExtractResult) {
   const analysableCount = extracted.files.filter((f) => f.analysable).length;
   if (!extracted.files.some((f) => f.language !== null)) throw new KycError('UNSUPPORTED_LANGUAGE');
@@ -224,7 +226,11 @@ async function persistContent(ctx: RunContext, fetched: Fetched, result: Analysi
   )
     ? 'ready_partial'
     : 'ready';
-  const pkg = fetched.extracted.files.find((f) => f.path === 'package.json')?.content ?? null;
+  // Every package.json, for the stack (frameworks), entry points and modules; imports confirm what is used.
+  const manifests = fetched.extracted.files
+    .filter((f) => isManifest(f.path))
+    .map((f) => ({ path: f.path, content: f.content }));
+  const imported = importedPackages(result.edges);
   return withTx(ctx.deps.db, async (c) => {
     // Earlier runs' rows go (their run records stay as history); this run's rows replace them in one step.
     await c.query('DELETE FROM files WHERE snapshot_id=$1', [id]); // cascades to symbols and edges
@@ -253,7 +259,7 @@ async function persistContent(ctx: RunContext, fetched: Fetched, result: Analysi
     const cnt = await counts(c, id);
     const top = await topSymbols(c, id, 5);
     const overview: FullOverview = {
-      ...buildOverview({ files: allFiles, packageJson: pkg, counts: cnt, top, skipped }),
+      ...buildOverview({ files: allFiles, manifests, imported, counts: cnt, top, skipped }),
       summary: { status: 'unavailable', provenance: 'explained' },
     };
     await markReady(

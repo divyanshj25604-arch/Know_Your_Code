@@ -3,6 +3,7 @@ import { Decoration, EditorView, keymap, lineNumbers, type DecorationSet } from 
 import { EditorState, StateEffect, StateField, type Extension } from '@codemirror/state';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { javascript } from '@codemirror/lang-javascript';
+import { python } from '@codemirror/lang-python';
 import { tags as t } from '@lezer/highlight';
 import type { Selection } from '@kyc/contracts';
 
@@ -144,7 +145,8 @@ export const CodeViewer = forwardRef<ViewerHandle, Props>(function CodeViewer(pr
     if (!host.current) return;
     const ts = /\.(ts|tsx)$/.test(props.path);
     const jsx = /\.(jsx|tsx)$/.test(props.path) || !ts;
-    const lang: Extension[] = props.language ? [javascript({ jsx, typescript: ts })] : [];
+    const lang: Extension[] =
+      props.language === 'py' ? [python()] : props.language ? [javascript({ jsx, typescript: ts })] : [];
     const report = (view: EditorView) => {
       const r = view.state.selection.main;
       if (r.empty) return cb.current.onSelect(null, null);

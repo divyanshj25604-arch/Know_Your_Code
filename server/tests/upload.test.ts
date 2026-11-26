@@ -126,8 +126,10 @@ describe('POST /api/v1/uploads', () => {
     expect(paths.rows.map((x) => x.path)).toEqual(['src/a.js']); // one common root ("p/") is stripped
   });
 
-  it('marks a project without JavaScript/TypeScript UNSUPPORTED_LANGUAGE and releases the archive', async () => {
-    const { snap } = await uploadAndWait(zipFiles({ 'main.py': 'print(1)\n', 'README.md': '# x\n' }, 'py'));
+  it('marks a project without JavaScript, TypeScript or Python UNSUPPORTED_LANGUAGE and releases the archive', async () => {
+    const { snap } = await uploadAndWait(
+      zipFiles({ 'main.go': 'package main\n', 'README.md': '# x\n' }, 'go'),
+    );
     expect(snap.status).toBe('failed');
     expect(snap.error.code).toBe('UNSUPPORTED_LANGUAGE');
     expect(await pendingUploads()).toBe(0);

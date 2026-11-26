@@ -66,7 +66,7 @@ export const ERROR_MESSAGES: Record<ErrorCode, { message: string; action?: strin
   },
   REPO_TOO_LARGE: { message: 'This repository is over the size limit.', action: 'Try another repository' },
   UNSUPPORTED_LANGUAGE: {
-    message: 'No JavaScript/TypeScript files found.',
+    message: 'No JavaScript, TypeScript or Python files found.',
     action: 'Try another repository',
   },
   RATE_LIMITED: { message: "You're going fast! Try again in a minute.", action: 'Retry' },

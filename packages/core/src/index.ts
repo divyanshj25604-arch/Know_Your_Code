@@ -8,6 +8,18 @@
 export { KycError, isKycError } from './errors';
 
 export { analyse, packageName, type AnalyseOptions } from './analysis/analyse';
+export { analysePython, type PythonAnalysis } from './analysis/python/analysePython';
+export type { PyNode, PyTree, PythonParse } from './analysis/python/syntax';
+export { normaliseRoutePath, regexToPath } from './analysis/python/frameworks';
+export { moduleNameOf } from './analysis/python/modules';
+export {
+  detectStack,
+  importedPackages,
+  isManifest,
+  isPythonManifest,
+  pythonDependencies,
+  type Manifest,
+} from './analysis/stack';
 export { buildProject, readPathAliases, toRelPath, PROJECT_ROOT, type PathAliases } from './analysis/project';
 export type {
   AnalysisInput,
@@ -62,7 +74,7 @@ export { SYMBOL_KEY_VERSION, applyStableKeys, stableSymbolKeys } from './analysi
  * Identifies the analyser's output format. Bump when symbols, edges or names change for the same input, so analysis
  * runs made by different analysers can be told apart (recorded on every analysis run).
  */
-export const ANALYSER_VERSION = 'core-3';
+export const ANALYSER_VERSION = 'core-4';
 
 export {
   ANALYSABLE_EXT,

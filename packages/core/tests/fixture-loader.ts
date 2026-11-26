@@ -23,4 +23,4 @@ export function loadFixture(name: string, extra: { path: string; content: string
 }
 
 export const analysable = (files: { path: string; content: string }[]) =>
-  files.filter((f) => /\.(js|jsx|ts|tsx|mjs|cjs)$/.test(f.path));
+  files.filter((f) => /\.(js|jsx|ts|tsx|mjs|cjs|py)$/.test(f.path));

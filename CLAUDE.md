@@ -222,3 +222,7 @@ Phases and task IDs are defined in section 7 of `00_Engineering_Decision_Documen
   `EntryCollector`); file-graph and file-outline read routes; Project opens with an interactive architecture map;
   import onboarding splits GitHub and ZIP; stage task lists; confidence wording Verified / Likely / Not sure; CORS
   allows PATCH. Added `20_Product_Direction_Realignment_Report.md`.
+- 2026-11-13 — Stack detection (uncommitted): every package.json is read (not only the root), each known technology is
+  marked used (imported by analysed code) or declared (only listed), with category, declaring manifests and import
+  counts (`packages/core/src/analysis/stack.ts`, `Overview.facts.stack`/`manifests`); `facts.frameworks` keeps its
+  shape for older clients and the AI context. Entry points are also read from sub-package manifests.

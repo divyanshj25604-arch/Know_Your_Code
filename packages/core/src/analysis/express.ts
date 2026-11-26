@@ -36,6 +36,8 @@ export interface ExpressRouter {
   name: string;
   path: string;
   line: number;
+  /** Which framework adapter found it (express when absent, for older stored models). */
+  framework?: 'express' | 'fastify' | 'flask' | 'fastapi' | 'django';
 }
 
 /** One `use` call argument: a mount of another router, or a middleware. */

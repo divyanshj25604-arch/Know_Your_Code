@@ -38,7 +38,7 @@ async function main() {
   );
   gh.add('acme', 'shop', await fixtureTarball('react-ts'));
   gh.add('acme', 'partial', await fixtureTarball('broken'));
-  gh.add('acme', 'python-only', await buildTarGz([{ name: 'main.py', content: 'print(1)' }]));
+  gh.add('acme', 'go-only', await buildTarGz([{ name: 'main.go', content: 'package main' }]));
   gh.fail('acme', 'limited', 403, { 'x-ratelimit-remaining': '0' });
   gh.fail('acme', 'down', 503);
 

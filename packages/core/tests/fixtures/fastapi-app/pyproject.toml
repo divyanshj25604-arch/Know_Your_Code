@@ -1,0 +1,8 @@
+[project]
+name = "items-api"
+dependencies = [
+  "fastapi>=0.110",
+  "pydantic>=2",
+  "sqlalchemy>=2.0",
+  "uvicorn[standard]",
+]

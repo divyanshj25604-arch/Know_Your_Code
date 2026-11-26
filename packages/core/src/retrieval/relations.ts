@@ -79,6 +79,7 @@ export async function relationsOf(store: GraphStore, symbolId: string): Promise<
         provenance: e.provenance,
         via: 'call',
         edgeId: e.id,
+        callLine: e.line,
       });
     } else if (e.reason) {
       unresolved.push({

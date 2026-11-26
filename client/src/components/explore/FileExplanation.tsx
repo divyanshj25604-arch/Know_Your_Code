@@ -104,7 +104,7 @@ export function FileExplanation({
     ? `${base(path)} ${listOf(parts)}.`
     : outline.analysable
       ? `${base(path)} has no functions or classes of its own; it is configuration or top-level code.`
-      : `${base(path)} isn't a JavaScript or TypeScript file, so it was shown for reading but not analysed.`;
+      : `${base(path)} isn't a JavaScript, TypeScript or Python file, so it was shown for reading but not analysed.`;
 
   // Where to go next: a route through this file, the most-connected dependency, a file that depends on it.
   const next: { label: string; why: string; go: () => void }[] = [];

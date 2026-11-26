@@ -34,11 +34,11 @@ test.describe('failure states are specific and recoverable', () => {
     await expect(alert).not.toContainText(/ECONN|127\.0\.0\.1|stack/i);
   });
 
-  test('repository with no JS/TS → UNSUPPORTED_LANGUAGE on the processing page, with a way out', async ({
+  test('repository with no JS/TS/Python → UNSUPPORTED_LANGUAGE on the processing page, with a way out', async ({
     page,
   }) => {
-    await importRepo(page, 'https://github.com/acme/python-only');
-    await expect(page.getByRole('alert')).toContainText('No JavaScript/TypeScript files found.', {
+    await importRepo(page, 'https://github.com/acme/go-only');
+    await expect(page.getByRole('alert')).toContainText('No JavaScript, TypeScript or Python files found.', {
       timeout: 20_000,
     });
     await page.getByRole('button', { name: 'Try another repository' }).click();

@@ -32,6 +32,15 @@ export type Target =
   | { kind: 'step'; flowKey: string; index: number; step: FlowStepView }
   | { kind: 'unknown'; label: string; path: string | null; line: number | null; reason: string }
   | {
+      /** An aggregated relationship (module → module, file → package, flow step → step): explained, maybe located. */
+      kind: 'link';
+      label: string;
+      detail: string;
+      provenance: Prov;
+      path: string | null;
+      line: number | null;
+    }
+  | {
       kind: 'relation';
       label: string;
       from: string;
@@ -80,6 +89,19 @@ export const DATABASE_PACKAGES = new Set([
   'objection',
   'lowdb',
   'nedb',
+  // Python (import names)
+  'sqlalchemy',
+  'flask_sqlalchemy',
+  'sqlmodel',
+  'psycopg2',
+  'psycopg',
+  'asyncpg',
+  'pymongo',
+  'motor',
+  'peewee',
+  'sqlite3',
+  'mysql',
+  'pymysql',
 ]);
 
 export const nodeId = {
@@ -142,9 +164,37 @@ export function targetLocation(t: Target): { path: string; line: number } | null
       return t.path && t.line ? { path: t.path, line: t.line } : null;
     case 'relation':
       return { path: t.path, line: t.line };
+    case 'link':
+      return t.path && t.line ? { path: t.path, line: t.line } : null;
     default:
       return null;
   }
+}
+
+/**
+ * Every edge gets something to show when it is selected: edges that already stand for one relationship keep their
+ * target; aggregated edges get a `link` target with their label, confidence, explanation and first location.
+ */
+export function withEdgeTargets(built: Built): Built {
+  const label = new Map(built.nodes.map((n) => [n.id, n.label]));
+  for (const e of built.edges) {
+    if (built.targets.has(e.id)) continue;
+    built.targets.set(e.id, {
+      kind: 'link',
+      label: `${label.get(e.from) ?? e.from} → ${label.get(e.to) ?? e.to}: ${e.label}`,
+      detail:
+        e.hint ??
+        (e.provenance === 'verified'
+          ? 'Resolved by the parser.'
+          : e.provenance === 'pattern'
+            ? 'Matched by a known pattern, not proved by the parser.'
+            : 'The analysis could not follow this.'),
+      provenance: e.provenance,
+      path: e.evidence?.path ?? null,
+      line: e.evidence?.line ?? null,
+    });
+  }
+  return built;
 }
 
 type FileEdge = FileGraphView['edges'][number];
@@ -194,7 +244,7 @@ function packageNode(name: string, count: number): GraphNode {
           provenance: 'pattern' as Prov,
           hint: `Likely data access: the code calls into ${name} ${plural(count, 'time')}. The call is verified; that it reaches a database is inferred from the package name.`,
         }
-      : { hint: `An npm package your code calls ${plural(count, 'time')}.` }),
+      : { hint: `An installed package (npm or PyPI) your code calls ${plural(count, 'time')}.` }),
   };
 }
 
@@ -240,9 +290,14 @@ export function buildApplication(
     });
     targets.set(id, { kind: 'module', key: m.key, name: m.name, root: m.root });
   }
+  const moduleOfFile = new Map((fg?.files ?? []).map((f) => [f.path, f.module]));
   for (const d of arch.dependencies) {
     const label = `imports ×${d.imports}`;
+    const first = fg?.edges.find(
+      (e) => e.kind === 'imports' && moduleOfFile.get(e.from) === d.from && moduleOfFile.get(e.to) === d.to,
+    );
     edges.push({
+      ...(first ? { evidence: { path: first.from, line: first.line } } : {}),
       id: `md:${d.from}>${d.to}`,
       from: nodeId.module(d.from),
       to: nodeId.module(d.to),
@@ -259,13 +314,18 @@ export function buildApplication(
       nodes.push(packageNode(pkg, count));
       targets.set(pid, { kind: 'package', name: pkg, database: DATABASE_PACKAGES.has(pkg) });
       const perModule = new Map<string, number>();
+      const firstAt = new Map<string, { path: string; line: number }>();
       for (const x of fg.externals) {
         if (x.kind !== 'calls' || x.package !== pkg) continue;
         const m = moduleOf.get(x.from);
-        if (m) perModule.set(m, (perModule.get(m) ?? 0) + x.count);
+        if (m) {
+          perModule.set(m, (perModule.get(m) ?? 0) + x.count);
+          if (!firstAt.has(m)) firstAt.set(m, { path: x.from, line: x.line });
+        }
       }
       for (const [m, n] of perModule)
         edges.push({
+          ...(firstAt.get(m) ? { evidence: firstAt.get(m)! } : {}),
           id: `mp:${m}>${pkg}`,
           from: nodeId.module(m),
           to: pid,
@@ -377,6 +437,7 @@ export function buildModule(
       for (const x of fg.externals)
         if (x.kind === 'calls' && x.package === pkg && keep.has(x.from))
           edges.push({
+            evidence: { path: x.from, line: x.line },
             id: `fp:${x.from}>${pkg}`,
             from: nodeId.file(x.from),
             to: pid,
@@ -570,7 +631,15 @@ export function buildFile(
       line: u.line,
       reason: reasons,
     });
-    edges.push({ id: `ue:${from}`, from, to: id, label: 'calls ?', provenance: 'unknown', hint: reasons });
+    edges.push({
+      id: `ue:${from}`,
+      from,
+      to: id,
+      label: 'calls ?',
+      provenance: 'unknown',
+      hint: reasons,
+      evidence: { path: outline.path, line: u.line },
+    });
   }
   return {
     nodes,
@@ -651,11 +720,12 @@ export function buildDependencies(
     targets.set(eid, relationTarget(focus, p, list, c.label));
   }
   if (kinds.has('packages')) {
-    const pk = new Map<string, { imports: number; calls: number }>();
+    const pk = new Map<string, { imports: number; calls: number; line: number }>();
     for (const x of fg.externals) {
       if (x.from !== focus) continue;
-      const v = pk.get(x.package) ?? { imports: 0, calls: 0 };
+      const v = pk.get(x.package) ?? { imports: 0, calls: 0, line: x.line };
       v[x.kind] += x.count;
+      v.line = Math.min(v.line, x.line);
       pk.set(x.package, v);
     }
     for (const [pkg, v] of pk) {
@@ -666,7 +736,14 @@ export function buildDependencies(
       const label = [v.imports ? 'imports' : '', v.calls ? (v.calls > 1 ? `calls ×${v.calls}` : 'calls') : '']
         .filter(Boolean)
         .join(', ');
-      edges.push({ id: `dp:${pkg}`, from: centre, to: pid, label, provenance: 'verified' });
+      edges.push({
+        id: `dp:${pkg}`,
+        from: centre,
+        to: pid,
+        label,
+        provenance: 'verified',
+        evidence: { path: focus, line: v.line },
+      });
     }
   }
   return { nodes, edges, targets, fixedRank };
@@ -742,8 +819,9 @@ export function buildFunction(rel: Relations, notes: (key: string) => number, sh
       label: `${callerName} → ${calleeName}: ${word(item.via)}`,
       from: side === 'in' ? item.path : s.path,
       to: side === 'in' ? s.path : item.path,
-      path: side === 'in' ? item.path : s.path,
-      line: side === 'in' ? item.line : item.line,
+      // Incoming: the caller's call site. Outgoing: the call site in this function (callLine), else the callee.
+      path: side === 'in' || item.callLine === undefined ? item.path : s.path,
+      line: side === 'in' || item.callLine === undefined ? item.line : item.callLine,
       provenance: prov,
       noteKey: `${side === 'in' ? item.path : s.path}#${callerName}|calls|${side === 'in' ? s.path : item.path}#${calleeName}`,
     });
@@ -779,6 +857,7 @@ export function buildFunction(rel: Relations, notes: (key: string) => number, sh
       label: 'calls ?',
       provenance: 'unknown',
       hint: reasons,
+      evidence: { path: s.path, line: rel.unresolved[0]!.line },
     });
   }
   return { nodes, edges, targets, fixedRank };
@@ -850,6 +929,7 @@ export function buildFlow(
         label: STEP_EDGE[s.kind],
         provenance: s.provenance,
         ...(s.reason ? { hint: s.reason } : {}),
+        ...(s.path && s.line ? { evidence: { path: s.path, line: s.line } } : {}),
       });
     }
     stack.push({ depth: s.depth, id });
@@ -876,6 +956,7 @@ export function buildFlow(
             label: 'calls (database?)',
             provenance: 'pattern',
             hint: `At line ${c.line}.`,
+            ...(s.path ? { evidence: { path: s.path, line: c.line } } : {}),
           });
       }
   });

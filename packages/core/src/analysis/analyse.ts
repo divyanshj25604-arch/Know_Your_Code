@@ -4,6 +4,8 @@ import { buildProject, readPathAliases, toRelPath, type PathAliases } from './pr
 import { applyStableKeys } from './symbolKey';
 import { detectConcepts } from './concepts';
 import { emptyExpressModel, extractExpress, type ExpressModel } from './express';
+import { analysePython } from './python/analysePython';
+import type { PythonParse } from './python/syntax';
 import type {
   AnalysisInput,
   AnalysisResult,
@@ -24,7 +26,14 @@ export interface AnalyseOptions {
   onProgress?: (done: number, total: number) => void;
   /** Throw to abort (used for the import timeout). Checked between files. */
   checkAbort?: () => void;
+  /**
+   * Tree-sitter Python parser supplied by the host (core loads no WASM itself). Without it, Python files are
+   * reported as not analysed instead of being guessed at.
+   */
+  parsePython?: PythonParse;
 }
+
+const isPython = (p: string) => p.endsWith('.py');
 
 /** Yield to the host event loop between files (keeps an inline run from starving other work). */
 const yieldLoop = () => new Promise<void>((r) => setTimeout(r, 0));
@@ -907,7 +916,9 @@ function handleReferences(ctx: Ctx, sf: SourceFile, fnNames: Set<string>) {
 
 // ---------------------------------------------------------------- entry point
 
-export async function analyse(files: AnalysisInput[], opts: AnalyseOptions = {}): Promise<AnalysisResult> {
+export async function analyse(allFiles: AnalysisInput[], opts: AnalyseOptions = {}): Promise<AnalysisResult> {
+  const files = allFiles.filter((f) => !isPython(f.path));
+  const pyFiles = allFiles.filter((f) => isPython(f.path));
   const t0 = performance.now();
   const aliases = opts.aliases ?? {};
   const project = buildProject(files, aliases);
@@ -952,7 +963,7 @@ export async function analyse(files: AnalysisInput[], opts: AnalyseOptions = {})
     analysed.push(sf);
   }
 
-  const total = analysed.length * 2;
+  const total = analysed.length * 2 + pyFiles.length * 2;
   let done = 0;
   const tick = async () => {
     done++;
@@ -1038,6 +1049,37 @@ export async function analyse(files: AnalysisInput[], opts: AnalyseOptions = {})
       kind: 'analysis_failed',
       message: `express: ${(e as Error).message}`,
     });
+  }
+  // Python (core-4): its own adapter, merged into the same symbols, edges and route model.
+  if (pyFiles.length > 0) {
+    if (opts.parsePython) {
+      try {
+        const py = await analysePython(pyFiles, opts.parsePython, {
+          maxUnresolvedPerSymbol: ctx.maxUnresolved,
+          tick,
+        });
+        ctx.symbols.push(...py.symbols);
+        ctx.edges.push(...py.edges);
+        ctx.diagnostics.push(...py.diagnostics);
+        failedFiles.push(...py.failedFiles);
+        express = {
+          routers: [...express.routers, ...py.routes.routers],
+          uses: [...express.uses, ...py.routes.uses],
+          routes: [...express.routes, ...py.routes.routes],
+          clientCalls: [...express.clientCalls, ...py.routes.clientCalls],
+        };
+      } catch (e) {
+        ctx.diagnostics.push({ path: '(python)', kind: 'analysis_failed', message: (e as Error).message });
+        for (const f of pyFiles) failedFiles.push({ path: f.path, reason: 'analysis_failed' });
+      }
+    } else {
+      for (const f of pyFiles) failedFiles.push({ path: f.path, reason: 'analysis_failed' });
+      ctx.diagnostics.push({
+        path: '(python)',
+        kind: 'analysis_failed',
+        message: 'The Python parser is not available in this runtime; Python files were not analysed.',
+      });
+    }
   }
   opts.onProgress?.(total, total);
   const t3 = performance.now();

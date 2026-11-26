@@ -94,6 +94,8 @@ export interface RelationItem {
   via: 'call' | 'reference' | 'route';
   /** Id of the graph edge that proves this relation (evidence for verified claims). */
   edgeId?: string;
+  /** For outgoing calls (`line` is the callee's declaration): the line of the call site in the caller's file. */
+  callLine?: number;
 }
 
 export interface UnresolvedItem {
@@ -123,10 +125,33 @@ export interface Relations {
   unresolved: UnresolvedItem[];
 }
 
+export type StackCategory = 'framework' | 'ui' | 'data' | 'library' | 'testing' | 'tooling' | 'language';
+
+/** One technology found in the repository's package.json files and/or its imports. */
+export interface StackItem {
+  name: string;
+  category: StackCategory;
+  /** used: the analysed code imports it (parser fact); declared: only listed in a package.json. */
+  status: 'used' | 'declared';
+  /** npm package names that identified it (for example react and react-dom). */
+  packages: string[];
+  /** package.json files that list it, shortest path first (at most 6). Empty when only imports show it. */
+  declaredIn: string[];
+  /** Number of analysed files that import it. */
+  importedBy: number;
+  /** Listed only under devDependencies everywhere, and not imported by analysed code. */
+  devOnly: boolean;
+}
+
 export interface Overview {
   facts: {
     languages: Record<string, number>;
+    /** Names of every detected technology (kept for older clients and the AI context); see `stack` for detail. */
     frameworks: string[];
+    /** Detail behind `frameworks`. Absent on snapshots analysed before stack detection. */
+    stack?: StackItem[];
+    /** package.json files that were read. Absent on older snapshots. */
+    manifests?: string[];
     entryPoints: string[];
     fileCount: number;
     analysedCount: number;
@@ -396,6 +421,21 @@ export interface FileGraphView {
   }[];
   /** Imports of, and calls into, external packages (npm), per file. */
   externals: { from: string; package: string; kind: 'imports' | 'calls'; count: number; line: number }[];
+}
+
+/** Repository-wide search over declarations (functions, methods, classes, exported variables). */
+export interface SymbolSearchView {
+  results: {
+    id: string;
+    key: string | null;
+    name: string;
+    qualifiedName: string;
+    kind: string;
+    path: string;
+    startLine: number;
+    endLine: number;
+    tags: string[];
+  }[];
 }
 
 /** One file's structure and neighbourhood ("What this file does"), from stored analysis only. */

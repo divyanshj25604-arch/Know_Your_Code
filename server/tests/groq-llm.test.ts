@@ -7,7 +7,12 @@ const call = (over: Partial<LlmCall> = {}): LlmCall => ({
   model: 'llama-3.3-70b-versatile',
   system: 'SYS',
   user: 'USER',
-  schema: { type: 'object', properties: { summary: { type: 'string' } }, required: ['summary'], additionalProperties: false },
+  schema: {
+    type: 'object',
+    properties: { summary: { type: 'string' } },
+    required: ['summary'],
+    additionalProperties: false,
+  },
   maxTokens: 500,
   effort: 'medium',
   timeoutMs: 5000,

@@ -3,6 +3,7 @@ import {
   type AnnotationView,
   type FileGraphView,
   type FileOutlineView,
+  type SymbolSearchView,
   type RepositorySource,
   type ConceptIndex,
   type PathItemResult,
@@ -296,6 +297,13 @@ export function createApiClient(
     fileGraph: (id: string) => call<FileGraphView>('GET', `/api/v1/snapshots/${id}/file-graph`),
     fileOutline: (id: string, path: string) =>
       call<FileOutlineView>('GET', `/api/v1/snapshots/${id}/file-outline?path=${encodeURIComponent(path)}`),
+    searchSymbols: (id: string, q: string, signal?: AbortSignal) =>
+      call<SymbolSearchView>(
+        'GET',
+        `/api/v1/snapshots/${id}/symbols?q=${encodeURIComponent(q)}`,
+        undefined,
+        signal,
+      ),
     annotations: (repositoryId: string) =>
       call<{ annotations: AnnotationView[] }>('GET', `/api/v1/repositories/${repositoryId}/annotations`),
     createAnnotation: (repositoryId: string, a: AnnotationCreate) =>

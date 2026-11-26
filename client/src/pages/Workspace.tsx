@@ -169,11 +169,13 @@ function ExploreBody({
   const ann = useAnnotations(snap.repositoryId, readOnly);
   const [cursor, setCursor] = useState<{ entryId: string; line: number } | null>(null);
 
-  // Where the code is, for the graph: the declaration opened from a relation or node, else the innermost declaration
-  // around the cursor the user placed, else the declaration an explanation is about.
+  // Where the code is, for the graph: the innermost declaration around the cursor the user placed in this stop, else
+  // the declaration opened from a relation or node, else the declaration an explanation is about. The cursor wins so
+  // that moving through the code after clicking a node keeps the graph in step.
   const code: CodePlace = (() => {
     if (!entry) return { path: null, line: null, symbol: null };
-    if (entry.relationSymbolId)
+    const placed = cursor && cursor.entryId === entry.id ? cursor.line : null;
+    if (entry.relationSymbolId && (placed === null || placed === entry.line))
       return {
         path,
         line: entry.line,
@@ -215,7 +217,7 @@ function ExploreBody({
         `${STEP_KIND[t.step.kind]}: ${t.step.label}`,
         t.step.symbolId ?? undefined,
       );
-    else if ((t.kind === 'relation' || t.kind === 'unknown') && t.path && t.line)
+    else if ((t.kind === 'relation' || t.kind === 'unknown' || t.kind === 'link') && t.path && t.line)
       ws.navigate(t.path, t.line, t.label);
   };
 

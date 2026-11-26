@@ -120,7 +120,14 @@ export function ProjectMode({
   children?: ReactNode;
 }) {
   const next = nextStep({ learning, paths, tour, onContinue, onStartPath, onStartTour, onExplore });
-  const frameworks = overview?.facts.frameworks ?? [];
+  // Chips: what the code is built with. With stack detail, only technologies the code imports (tooling aside);
+  // older snapshots fall back to the package.json list.
+  const stack = overview?.facts.stack;
+  const frameworks = stack
+    ? stack
+        .filter((t) => t.status === 'used' && !['testing', 'tooling', 'language'].includes(t.category))
+        .map((t) => t.name)
+    : (overview?.facts.frameworks ?? []);
   return (
     <main className="page-main" id="main">
       <div className="project-layout">

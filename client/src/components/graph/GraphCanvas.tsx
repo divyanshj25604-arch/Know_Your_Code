@@ -35,6 +35,8 @@ export interface GraphEdge {
   label: string;
   provenance: Prov;
   hint?: string;
+  /** Where the relationship first appears in the code, when there is one place to show. */
+  evidence?: { path: string; line: number };
 }
 
 interface View {

@@ -201,6 +201,11 @@ export const CONCEPT_VOCAB = [
   'cors',
   'streams',
   'testing',
+  // Python (core-4)
+  'decorators',
+  'comprehensions',
+  'context-managers',
+  'generators',
 ] as const;
 
 // ---------------------------------------------------------------- accounts (P1.2)

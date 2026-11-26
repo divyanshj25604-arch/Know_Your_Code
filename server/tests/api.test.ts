@@ -66,7 +66,7 @@ beforeEach(async () => {
     'acme',
     'python-only',
     await buildTarGz([
-      { name: 'main.py', content: 'print(1)' },
+      { name: 'main.go', content: 'package main' },
       { name: 'README.md', content: '# x' },
     ]),
   );

@@ -137,8 +137,8 @@ export function Start() {
               We fetch the repository (or unpack your ZIP) and set aside files we can't or shouldn't read.
             </li>
             <li>
-              We analyse the JavaScript and TypeScript statically: functions, calls, imports, Express routes
-              and concepts. Nothing is run.
+              We analyse the JavaScript, TypeScript and Python statically: functions, classes, calls, imports,
+              web routes (Express, Flask, FastAPI, Django) and concepts. Nothing is run.
             </li>
             <li>
               You get a project overview and, where the code supports them, learning paths and a guided tour.

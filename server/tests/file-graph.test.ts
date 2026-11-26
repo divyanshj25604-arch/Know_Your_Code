@@ -304,3 +304,28 @@ describe('graph authorization', () => {
     expect((await stranger.get(graph, x)).statusCode).toBe(404);
   });
 });
+
+describe('symbol search', () => {
+  it('finds declarations repository-wide, best match first, for snapshot readers only', async () => {
+    const d = new Device(app);
+    const { snapshotId } = await d.importRepo('acme/notes-api');
+    const res = await d.get(`/api/v1/snapshots/${snapshotId}/symbols?q=login`);
+    expect(res.statusCode).toBe(200);
+    const { results } = res.json() as { results: { name: string; kind: string; path: string }[] };
+    expect(results[0]).toMatchObject({
+      name: 'login',
+      kind: 'function',
+      path: 'src/controllers/authController.js',
+    });
+    // Parameters and imports are not declarations to navigate to.
+    expect(results.every((r) => ['function', 'method', 'class', 'variable'].includes(r.kind))).toBe(true);
+    // Wildcards in the query are literal.
+    expect(
+      ((await d.get(`/api/v1/snapshots/${snapshotId}/symbols?q=%25`)).json() as { results: unknown[] })
+        .results,
+    ).toEqual([]);
+    expect((await d.get(`/api/v1/snapshots/${snapshotId}/symbols?q=`)).statusCode).toBe(400);
+    const stranger = new Device(app);
+    expect((await stranger.get(`/api/v1/snapshots/${snapshotId}/symbols?q=login`)).statusCode).toBe(404);
+  });
+});

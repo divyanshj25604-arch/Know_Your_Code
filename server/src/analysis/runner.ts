@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { KycError, analyse, type AnalyseOptions, type AnalysisInput, type AnalysisResult } from '@kyc/core';
 import type { WorkerMessage, WorkerRequest } from './worker';
+import { loadPythonParser } from './python';
 
 export interface RunOptions extends AnalyseOptions {
   mode?: 'auto' | 'worker' | 'inline';
@@ -29,7 +30,8 @@ export async function runAnalysis(files: AnalysisInput[], opts: RunOptions = {})
   const path = mode === 'inline' ? null : resolveWorkerPath(opts.workerPath);
   if (!path) {
     if (mode === 'worker') throw new KycError('INDEX_FAILED', 'Analysis worker is not available.');
-    return analyse(files, opts);
+    const parsePython = files.some((f) => f.path.endsWith('.py')) ? await loadPythonParser() : null;
+    return analyse(files, { ...opts, ...(parsePython ? { parsePython } : {}) });
   }
   return new Promise<AnalysisResult>((resolve, reject) => {
     const worker = new Worker(path, { resourceLimits: { maxOldGenerationSizeMb: opts.maxMemoryMb ?? 2048 } });
