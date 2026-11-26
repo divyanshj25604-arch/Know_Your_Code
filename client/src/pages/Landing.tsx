@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, type MySnapshot } from '../api/client';
-import { AiStatusBanner, Header, useHealth } from '../components/Shell';
+import { AiStatusBanner, Header, useHealthStatus } from '../components/Shell';
 import { PrivacyFacts } from '../components/PrivacyFacts';
+import { ErrorState } from '../components/ui';
 import { repoName } from '../lib/repoName';
 
 const MODES: { name: string; text: string }[] = [
@@ -29,18 +30,21 @@ const MODES: { name: string; text: string }[] = [
  * screen: what it is, the four modes, and what happens to their code (Journey A).
  */
 export function Landing() {
-  const health = useHealth();
+  const { health, failed: healthFailed } = useHealthStatus();
   const [mine, setMine] = useState<MySnapshot[]>([]);
+  const [mineError, setMineError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    setMineError(false);
     api
       .mySnapshots()
       .then((r) => setMine(r.snapshots))
-      .catch(() => undefined);
-  }, []);
+      .catch(() => setMineError(true));
+  }, [attempt]);
   return (
     <div className="page">
       <Header />
-      <AiStatusBanner health={health} />
+      <AiStatusBanner health={health} failed={healthFailed} />
       <main className="page-main" id="main">
         <section className="hero hero-split" aria-labelledby="hero-h">
           <div>
@@ -95,6 +99,12 @@ export function Landing() {
           </figure>
         </section>
 
+        {mineError && (
+          <ErrorState
+            message="Your repositories couldn't be loaded."
+            onAction={() => setAttempt((n) => n + 1)}
+          />
+        )}
         {mine.length > 0 && (
           <section className="section" aria-labelledby="continue-h">
             <h2 id="continue-h" className="section-h">

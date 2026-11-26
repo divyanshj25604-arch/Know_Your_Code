@@ -27,6 +27,11 @@ export interface OverviewInput {
   packageJson?: string | null;
   /** Every package.json in the repository, by path. Takes precedence over `packageJson`. */
   manifests?: Manifest[];
+  /**
+   * Files the analysis found to start the application (where a web app object is created, Python files with a
+   * `__main__` block), used after the manifests' declared entry points.
+   */
+  entryHints?: string[];
   /** External packages imported by analysed code: package name → number of importing files. */
   imported?: Map<string, number>;
   counts: { symbols: number; edges: number; unresolved: number };
@@ -85,6 +90,7 @@ export function buildOverview(i: OverviewInput): Omit<Overview, 'summary'> {
     }
   }
   const stack = detectStack(manifests, i.imported ?? new Map());
+  for (const h of i.entryHints ?? []) addEntry(h);
   for (const c of ENTRY_CANDIDATES) addEntry(c);
 
   const startingPoints: Overview['startingPoints'] = [];

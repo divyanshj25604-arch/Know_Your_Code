@@ -246,3 +246,30 @@ describe('Python stack and entry points', () => {
     expect(ov.facts.languages.py).toBeGreaterThan(0);
   });
 });
+
+describe('run-time URL prefixes', () => {
+  it('keeps a configured prefix visible instead of dropping it', async () => {
+    const files = [
+      {
+        path: 'app/main.py',
+        content:
+          'from fastapi import FastAPI\nfrom app.core.config import settings\nfrom app.api import api_router\napp = FastAPI()\napp.include_router(api_router, prefix=settings.API_V1_STR)\n',
+      },
+      { path: 'app/__init__.py', content: '' },
+      { path: 'app/core/__init__.py', content: '' },
+      {
+        path: 'app/core/config.py',
+        content: 'class Settings:\n    API_V1_STR = "/api/v1"\nsettings = Settings()\n',
+      },
+      {
+        path: 'app/api.py',
+        content:
+          'from fastapi import APIRouter\napi_router = APIRouter()\n\n@api_router.get("/items/{item_id}")\ndef read(item_id: int):\n    return item_id\n',
+      },
+    ];
+    const r = await analyse(files, { parsePython: await pythonParser() });
+    expect(discoverFlows(r.express, r.symbols, r.edges).map((f) => f.name)).toEqual([
+      'GET /{settings.API_V1_STR}/items/:item_id',
+    ]);
+  });
+});

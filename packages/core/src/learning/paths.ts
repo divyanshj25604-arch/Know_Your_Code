@@ -122,6 +122,10 @@ function choice(
   return { options, correctIndex: at };
 }
 
+/** The file a lesson should open for a module: its first source file, else its first file. */
+const CODE_FILE = /\.(js|jsx|ts|tsx|mjs|cjs|py)$/;
+const firstFile = (files: string[]): string | undefined => files.find((f) => CODE_FILE.test(f)) ?? files[0];
+
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const byName = (a: { name: string }, b: { name: string }) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 
@@ -159,7 +163,8 @@ function projectPath(i: PathInputs): LearningPathContent | null {
       type: 'text',
       text: `${m.name}: ${plural(m.files.length, 'file')}${uses.length ? `; uses ${uses.join(', ')}` : '; uses no other module'}.`,
     });
-    if (m.files[0]) blocks.push({ type: 'code', path: m.files[0], line: 1, label: `Open ${m.files[0]}` });
+    const open = firstFile(m.files);
+    if (open) blocks.push({ type: 'code', path: open, line: 1, label: `Open ${open}` });
   }
   // Mission: open a file of the module the most other modules depend on.
   const used = [...a.modules].sort(
@@ -174,7 +179,7 @@ function projectPath(i: PathInputs): LearningPathContent | null {
     goal: `Open any file that belongs to the ${used.name} module, then mark it.`,
     hint: used.root ? `Its files are under ${used.root}/.` : 'Look at the top level of the file tree.',
     accept: used.files.map((path) => ({ path, startLine: 1, endLine: WHOLE_FILE })),
-    answer: { path: used.files[0]!, line: 1 },
+    answer: { path: firstFile(used.files)!, line: 1 },
   };
   // Check: what one module uses (from verified import edges), or which file belongs to a module.
   let check: CheckContent | null = null;
@@ -202,20 +207,23 @@ function projectPath(i: PathInputs): LearningPathContent | null {
   if (!check) {
     const m = shown[0]!;
     const id = `check:module-file:${m.key}`;
+    const own = firstFile(m.files);
     const c = choice(
       id,
-      m.files[0] ?? '',
-      a.modules.filter((x) => x.key !== m.key).flatMap((x) => x.files.slice(0, 1)),
+      own ?? '',
+      a.modules
+        .filter((x) => x.key !== m.key)
+        .flatMap((x) => (firstFile(x.files) ? [firstFile(x.files)!] : [])),
     );
-    if (c && m.files[0])
+    if (c && own)
       check = {
         kind: 'check',
         id,
         title: `Files of ${m.name}`,
         question: `Which of these files belongs to the ${m.name} module?`,
         ...c,
-        explanation: `${m.files[0]} is in ${m.name}.`,
-        refs: [{ path: m.files[0], line: 1 }],
+        explanation: `${own} is in ${m.name}.`,
+        refs: [{ path: own, line: 1 }],
       };
   }
   if (!check) return null;

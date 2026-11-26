@@ -4,13 +4,13 @@ import { api, ApiError } from '../api/client';
 import { ErrorState, OnboardSteps, PageHeader } from '../components/ui';
 import { RepoUrlInput } from '../components/RepoUrlInput';
 import { ZipDrop } from '../components/ZipDrop';
-import { AiStatusBanner, Header, useHealth } from '../components/Shell';
+import { AiStatusBanner, Header, useHealthStatus } from '../components/Shell';
 import { PrivacyFacts } from '../components/PrivacyFacts';
 import { SAMPLE_REPOS } from '../lib/repoUrl';
 
 export function Start() {
   const nav = useNavigate();
-  const health = useHealth();
+  const { health, failed: healthFailed } = useHealthStatus();
   const [params] = useSearchParams();
   const [url, setUrl] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -55,7 +55,7 @@ export function Start() {
   return (
     <div className="page">
       <Header />
-      <AiStatusBanner health={health} />
+      <AiStatusBanner health={health} failed={healthFailed} />
       <main className="narrow onboard" id="main">
         <OnboardSteps current={1} />
         <PageHeader

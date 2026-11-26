@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Relations, TreeNode } from '@kyc/contracts';
 import { FileTree } from './FileTree';
@@ -161,6 +161,29 @@ describe('small components', () => {
     expect(screen.getByText('done · 1.2s')).toBeInTheDocument();
     expect(screen.getByText('in progress · 12/40')).toBeInTheDocument();
     expect(screen.getByText('waiting')).toBeInTheDocument();
+  });
+
+  it('StageProgress describes what a stage does without ticking findings it cannot vouch for', () => {
+    const { container } = render(
+      <StageProgress
+        stages={[
+          { name: 'fetching', state: 'done', ms: 1200 },
+          { name: 'filtering', state: 'done', ms: 300 },
+          { name: 'analysing', state: 'done', ms: 900 },
+          { name: 'summarising', state: 'running' },
+        ]}
+      />,
+    );
+    // The stage's own state (from the server) is still shown as done...
+    const doneIcons = [...container.querySelectorAll('.stage-done .stage-icon')];
+    expect(doneIcons).toHaveLength(3);
+    for (const icon of doneIcons) expect(icon).toHaveTextContent('✓');
+    // ...but its sub-lines describe the work: none is ticked or announced as done (there may be no routes).
+    const list = screen.getByRole('list', { name: 'Analysing code: what this stage does' });
+    expect(within(list).getByText('Looks for API routes')).toBeInTheDocument();
+    expect(list).not.toHaveTextContent('✓');
+    expect(within(list).queryByText(/\(done\)/)).not.toBeInTheDocument();
+    expect(screen.queryByText('API routes identified')).not.toBeInTheDocument();
   });
 
   it('ErrorState shows a cause, a hint and a working action; no duplicate Retry text', () => {

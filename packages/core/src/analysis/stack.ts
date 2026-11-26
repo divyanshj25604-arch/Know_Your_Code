@@ -237,7 +237,8 @@ export function importedPackages(
   const files = new Map<string, Set<string>>();
   for (const e of edges) {
     if (e.type !== 'imports' || !e.targetExternal) continue;
-    const pkg = packageName(e.targetExternal);
+    // Python imports are keyed apart (`py:dotenv` is python-dotenv; `dotenv` is the npm package).
+    const pkg = e.sourcePath.endsWith('.py') ? `py:${e.targetExternal}` : packageName(e.targetExternal);
     if (!files.has(pkg)) files.set(pkg, new Set());
     files.get(pkg)!.add(e.sourcePath);
   }
@@ -315,8 +316,8 @@ export function detectStack(manifests: Manifest[], imported: Map<string, number>
     }
   }
   for (const [pkg, count] of imported) {
-    const py = PY_IMPORT.get(pkg);
-    const it = touch(pkg) ?? (py ? touchPy(py) : null);
+    const py = pkg.startsWith('py:') ? PY_IMPORT.get(pkg.slice(3)) : undefined;
+    const it = pkg.startsWith('py:') ? (py ? touchPy(py) : null) : touch(pkg);
     if (it) {
       it.files = Math.max(it.files, count);
       // A package the code imports is a runtime dependency even if a manifest only lists it for development.

@@ -89,7 +89,10 @@ export function detectModules(
     const m = pkg
       ? { key: `pkg:${pkg.dir}`, name: pkg.name, kind: 'package' as const, root: pkg.dir }
       : (() => {
-          const d = dirModule(path, '');
+          // Tool folders (.github, .vscode, .claude …) without source code are configuration, not a module of the
+          // application: their files count under the top level.
+          const toolOnly = /^\.[^/]+\//.test(path) && !/\.(js|jsx|ts|tsx|mjs|cjs|py)$/.test(path);
+          const d = dirModule(toolOnly ? (path.split('/').pop() ?? path) : path, '');
           return { key: `dir:${d.root}`, name: d.name, kind: 'directory' as const, root: d.root };
         })();
     const existing = modules.get(m.key);

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { AnnotationView } from '@kyc/contracts';
 import type { Annotations } from './useExploreData';
 import type { noteTarget } from './graphModel';
+import { ErrorState, Skeleton } from '../ui';
 
 type NoteTarget = NonNullable<ReturnType<typeof noteTarget>>;
 
@@ -117,7 +118,9 @@ export function NotesPanel({
       </p>
     );
   if (ann.status === 'error')
-    return <p className="note">Your notes couldn't be loaded. Reload to try again.</p>;
+    return <ErrorState message="Your notes couldn't be loaded." onAction={ann.reload} />;
+  // Don't offer to add a note before the existing ones have loaded.
+  if (ann.status === 'loading') return <Skeleton lines={3} />;
   const mine = target
     ? ann.list.filter((a) => a.targetKind === target.kind && a.targetKey === target.key)
     : [];

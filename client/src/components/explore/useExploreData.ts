@@ -71,10 +71,13 @@ export function useAnnotations(repositoryId: string, readOnly: boolean) {
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const reload = useCallback(() => setAttempt((n) => n + 1), []);
 
   useEffect(() => {
     if (readOnly) return;
     let live = true;
+    setStatus('loading');
     api
       .annotations(repositoryId)
       .then((r) => {
@@ -86,7 +89,7 @@ export function useAnnotations(repositoryId: string, readOnly: boolean) {
     return () => {
       live = false;
     };
-  }, [repositoryId, readOnly]);
+  }, [repositoryId, readOnly, attempt]);
 
   const run = useCallback(async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -131,6 +134,6 @@ export function useAnnotations(repositoryId: string, readOnly: boolean) {
     return m;
   }, [list]);
   const count = useCallback((key: string) => counts.get(key) ?? 0, [counts]);
-  return { list, status, busy, error, create, update, remove, count };
+  return { list, status, busy, error, create, update, remove, count, reload };
 }
 export type Annotations = ReturnType<typeof useAnnotations>;

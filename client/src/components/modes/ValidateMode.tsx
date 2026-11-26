@@ -99,7 +99,10 @@ function ValidateItem({
 function Results({ repositoryId, refreshKey }: { repositoryId: string; refreshKey: number }) {
   const [r, setR] = useState<AssessmentResults | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   useEffect(() => {
+    setLoading(true);
+    setError(null);
     api
       .assessment(repositoryId)
       .then(setR)
@@ -107,7 +110,8 @@ function Results({ repositoryId, refreshKey }: { repositoryId: string; refreshKe
         e instanceof ApiError && e.status === 404
           ? setR(null)
           : setError('Your results could not be loaded.'),
-      );
+      )
+      .finally(() => setLoading(false));
   }, [repositoryId, refreshKey]);
   if (error) return <p className="muted">{error}</p>;
   const s = r?.summary;
@@ -116,7 +120,9 @@ function Results({ repositoryId, refreshKey }: { repositoryId: string; refreshKe
       <h2 id="results-h" className="card-h">
         Your results
       </h2>
-      {!r || r.checks.length === 0 || !s ? (
+      {!r && loading ? (
+        <Skeleton lines={3} />
+      ) : !r || r.checks.length === 0 || !s ? (
         <p className="muted small">
           No answers yet. Each question you answer is recorded here with every attempt.
         </p>

@@ -47,6 +47,18 @@ export function regexToPath(re: string): string | null {
   return normaliseRoutePath(s.replace(/\\\//g, '/').replace(/\\\./g, '.'));
 }
 
+/**
+ * A URL prefix argument: a literal is normalised; a value known only at run time (`settings.API_V1_STR`) is kept as
+ * `/{settings.API_V1_STR}` so the route shows that a configured prefix applies instead of silently dropping it.
+ */
+function prefixOf(n: PyNode | null): string | null {
+  if (!n) return null;
+  const lit = stringValue(n);
+  if (lit !== null) return lit ? normaliseRoutePath(lit) : null;
+  const text = n.text.replace(/\s+/g, '');
+  return `/{${text.length > 40 ? `${text.slice(0, 39)}…` : text}}`;
+}
+
 const joinPrefix = (a: string | null, b: string | null): string | null => {
   if (!a) return b;
   if (!b) return a;
@@ -179,7 +191,7 @@ export function extractPythonRoutes(ctx: PyCtx, r: Resolver): ExpressModel {
       else if (v.pkg === 'fastapi' && last === 'APIRouter') [framework, kind] = ['fastapi', 'router'];
       if (!framework) return;
       const args = field(right, 'arguments');
-      const ownPrefix = stringValue(kwarg(args, framework === 'flask' ? 'url_prefix' : 'prefix'));
+      const ownPrefix = prefixOf(kwarg(args, framework === 'flask' ? 'url_prefix' : 'prefix'));
       const id = `${file.path}#${left.text}@${lineOf(n)}`;
       const info: RouterInfo = {
         router: { id, kind, name: left.text, path: file.path, line: lineOf(n), framework },
@@ -235,7 +247,7 @@ export function extractPythonRoutes(ctx: PyCtx, r: Resolver): ExpressModel {
         stringValue(kwarg(args, 'path'));
       let routePath = rawPath === null ? null : normaliseRoutePath(rawPath);
       if (routePath !== null && info.framework === 'fastapi' && info.ownPrefix)
-        routePath = normaliseRoutePath(joinPrefix(info.ownPrefix, routePath)!);
+        routePath = joinPrefix(info.ownPrefix, routePath);
       const methodsNode = kwarg(args, 'methods');
       const methods = VERBS.includes(method)
         ? [method.toUpperCase()]
@@ -312,12 +324,12 @@ export function extractPythonRoutes(ctx: PyCtx, r: Resolver): ExpressModel {
           });
         return;
       }
-      const given = stringValue(kwarg(args, method === 'register_blueprint' ? 'url_prefix' : 'prefix'));
+      const given = prefixOf(kwarg(args, method === 'register_blueprint' ? 'url_prefix' : 'prefix'));
       const prefix = method === 'register_blueprint' ? (given ?? child.ownPrefix) : given;
       const use: ExpressUse = {
         router: info.router.id,
         order: call.startIndex,
-        prefix: prefix ? normaliseRoutePath(prefix) : null,
+        prefix,
         mount: child.router.id,
         handler: null,
         path: file.path,

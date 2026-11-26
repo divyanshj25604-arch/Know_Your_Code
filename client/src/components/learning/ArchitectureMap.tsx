@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ArchitectureView } from '@kyc/contracts';
 import { api } from '../../api/client';
-import { EmptyState, ProvenanceTag, Skeleton } from '../ui';
+import { EmptyState, ErrorState, ProvenanceTag, Skeleton } from '../ui';
 import { queries } from '../../state/queryCache';
 
 /**
@@ -17,12 +17,14 @@ export function ArchitectureMap({
 }) {
   const [arch, setArch] = useState<ArchitectureView | null>(null);
   const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    setError(false);
     queries
       .get(`architecture:${snapshotId}`, () => api.architecture(snapshotId))
       .then(setArch)
       .catch(() => setError(true));
-  }, [snapshotId]);
+  }, [snapshotId, attempt]);
   const nameOf = new Map((arch?.modules ?? []).map((m) => [m.key, m.name]));
   return (
     <section className="section" id="architecture" aria-labelledby="arch-h">
@@ -33,7 +35,12 @@ export function ArchitectureMap({
         {arch?.monorepo ? 'The packages in this monorepo' : 'The modules in this code'}, what each one uses,
         and the files inside. Counts come from imports the analysis verified.
       </p>
-      {error && <p className="muted">The architecture map couldn't be loaded.</p>}
+      {error && (
+        <ErrorState
+          message="The architecture map couldn't be loaded."
+          onAction={() => setAttempt((n) => n + 1)}
+        />
+      )}
       {!arch && !error && <Skeleton lines={4} />}
       {arch && !arch.available && (
         <EmptyState title="No map for this snapshot">

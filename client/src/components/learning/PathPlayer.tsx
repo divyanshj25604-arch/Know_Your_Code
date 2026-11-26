@@ -7,7 +7,7 @@ import type {
   ProgressStatus,
 } from '@kyc/contracts';
 import { api, ApiError } from '../../api/client';
-import { EmptyState, ProgressMeter, Skeleton } from '../ui';
+import { EmptyState, ErrorState, ProgressMeter, Skeleton } from '../ui';
 
 export const STATUS: Record<ProgressStatus, string> = {
   not_started: 'Not started',
@@ -28,15 +28,18 @@ export const pathAction = (p: LearningPathView) =>
 export function PathList({
   view,
   error,
+  onRetry,
   onOpen,
   headingLevel = 2,
 }: {
   view: PathsView | null;
   error: boolean;
+  /** Fetch the paths again after an error. */
+  onRetry?: () => void;
   onOpen: (pathId: string) => void;
   headingLevel?: 2 | 3;
 }) {
-  if (error) return <p className="muted">Learning paths couldn't be loaded.</p>;
+  if (error) return <ErrorState message="Learning paths couldn't be loaded." onAction={onRetry} />;
   if (!view) return <Skeleton lines={3} />;
   if (view.paths.length === 0)
     return (
@@ -93,7 +96,7 @@ export function PathPlayer({
   onProgress?: () => void;
 }) {
   const [path, setPath] = useState<LearningPathView | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string; retry: boolean } | null>(null);
   const [at, setAt] = useState(0);
   const [result, setResult] = useState<PathItemResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -108,9 +111,9 @@ export function PathPlayer({
           const next = p.items.findIndex((i) => i.status !== 'completed');
           setAt(next < 0 ? 0 : next);
         }
-        if (!p) setError('This learning path is not available for this snapshot.');
+        if (!p) setError({ message: 'This learning path is not available for this snapshot.', retry: false });
       })
-      .catch(() => setError("The learning path couldn't be loaded."));
+      .catch(() => setError({ message: "The learning path couldn't be loaded.", retry: true }));
 
   useEffect(() => {
     setResult(null);
@@ -121,7 +124,17 @@ export function PathPlayer({
   if (error)
     return (
       <section className="guide" aria-label="Learning path">
-        <p className="note">{error}</p>
+        {error.retry ? (
+          <ErrorState
+            message={error.message}
+            onAction={() => {
+              setError(null);
+              void load(false);
+            }}
+          />
+        ) : (
+          <p className="note">{error.message}</p>
+        )}
         <button type="button" className="btn btn-small" onClick={onClose}>
           Back to Learn
         </button>

@@ -5,17 +5,23 @@ import { api } from '../api/client';
 import { useTheme } from '../hooks/usePrefs';
 import { Banner } from './ui';
 
-export function useHealth(): HealthView | null {
+/** Server health, and whether fetching it failed (so the page can say the status is unknown). */
+export function useHealthStatus(): { health: HealthView | null; failed: boolean } {
   const [h, setH] = useState<HealthView | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     const c = new AbortController();
     api
       .health(c.signal)
       .then(setH)
-      .catch(() => undefined);
+      .catch(() => !c.signal.aborted && setFailed(true));
     return () => c.abort();
   }, []);
-  return h;
+  return { health: h, failed };
+}
+
+export function useHealth(): HealthView | null {
+  return useHealthStatus().health;
 }
 
 export function ThemeToggle() {
@@ -34,7 +40,14 @@ export function ThemeToggle() {
   );
 }
 
-export function AiStatusBanner({ health }: { health: HealthView | null }) {
+export function AiStatusBanner({ health, failed }: { health: HealthView | null; failed?: boolean }) {
+  if (!health && failed)
+    return (
+      <Banner>
+        The server status couldn't be loaded, so whether AI explanations are available is unknown. Reload the
+        page to check again.
+      </Banner>
+    );
   if (!health) return null;
   if (health.ai === 'test_provider') {
     return (

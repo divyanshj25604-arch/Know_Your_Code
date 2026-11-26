@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FlowDetail, FlowExplanationBody, FlowStepView } from '@kyc/contracts';
 import { api } from '../../api/client';
 import { queries } from '../../state/queryCache';
-import { ProvenanceTag } from '../ui';
+import { ErrorState, ProvenanceTag, Skeleton } from '../ui';
 
 const KIND: Record<FlowStepView['kind'], string> = {
   client: 'Client call',
@@ -43,6 +43,7 @@ export function FlowWalkthrough({
 }) {
   const [flow, setFlow] = useState<FlowDetail | null>(null);
   const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [at, setAt] = useState(-1);
   const [playing, setPlaying] = useState(false);
   const [narration, setNarration] = useState<Narration | null>(null);
@@ -53,16 +54,21 @@ export function FlowWalkthrough({
   onStepRef.current = onStep;
 
   useEffect(() => {
+    let cancelled = false;
     setFlow(null);
+    setError(false);
     setAt(-1);
     setPlaying(false);
     setNarration(null);
     queries
       .get(`flow:${flowId}`, () => api.flow(flowId))
-      .then(setFlow)
-      .catch(() => setError(true));
-    return () => abort.current?.abort();
-  }, [flowId]);
+      .then((f) => !cancelled && setFlow(f))
+      .catch(() => !cancelled && setError(true));
+    return () => {
+      cancelled = true;
+      abort.current?.abort();
+    };
+  }, [flowId, attempt]);
 
   const go = useCallback(
     (i: number) => {
@@ -124,13 +130,18 @@ export function FlowWalkthrough({
   if (error)
     return (
       <section className="guide" aria-label="Flow walkthrough">
-        <p className="note">This flow couldn't be loaded.</p>
+        <ErrorState message="This flow couldn't be loaded." onAction={() => setAttempt((n) => n + 1)} />
         <button type="button" className="btn btn-small" onClick={onClose}>
           Close flow
         </button>
       </section>
     );
-  if (!flow) return null;
+  if (!flow)
+    return (
+      <section className="guide" aria-label="Flow walkthrough" aria-busy="true">
+        <Skeleton lines={5} />
+      </section>
+    );
   const step = at >= 0 ? flow.steps[at] : null;
   // Narration attaches to a step only by the verified call edge it stands for; the handler gets the summary.
   const said = (s: FlowStepView): string | null => {

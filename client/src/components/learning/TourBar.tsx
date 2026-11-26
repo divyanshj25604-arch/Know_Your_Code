@@ -1,5 +1,5 @@
 import { useTour } from '../../hooks/useLearning';
-import { ProgressMeter, Skeleton } from '../ui';
+import { ErrorState, Skeleton } from '../ui';
 
 /**
  * Guided tour (P3.4) in the Learn guide column: a fixed sequence of stops computed from the code graph. Each step is
@@ -18,7 +18,16 @@ export function TourBar({
   onGo: (path: string, line: number, label: string) => void;
   onClose: () => void;
 }) {
-  const tour = useTour(snapshotId);
+  const { tour, error, retry } = useTour(snapshotId);
+  if (error)
+    return (
+      <section className="guide" aria-label="Guided tour">
+        <ErrorState message="The guided tour couldn't be loaded." onAction={retry} />
+        <button type="button" className="btn btn-small btn-quiet" onClick={onClose}>
+          End tour
+        </button>
+      </section>
+    );
   if (!tour)
     return (
       <div className="guide">
@@ -46,7 +55,10 @@ export function TourBar({
         <p className="note">No tour stops were found in this code.</p>
       ) : (
         <>
-          <ProgressMeter label="Stops visited" value={at + 1} total={tour.stops.length} />
+          {/* Where the learner is in the tour, not a visit history (none is stored). */}
+          <p className="small muted">
+            {at >= 0 ? `Stop ${at + 1} of ${tour.stops.length}` : `${tour.stops.length} stops`}
+          </p>
           <div className="guide-block" aria-live="polite">
             {stop ? (
               <>
@@ -75,7 +87,7 @@ export function TourBar({
               <li key={`${s.path}:${s.line}`} aria-current={i === at ? 'step' : undefined}>
                 <button type="button" onClick={() => go(i)}>
                   <span className="glyph" aria-hidden="true">
-                    {i < at ? '✓' : i === at ? '◐' : '○'}
+                    {i === at ? '◐' : '○'}
                   </span>
                   <span>{s.title}</span>
                 </button>

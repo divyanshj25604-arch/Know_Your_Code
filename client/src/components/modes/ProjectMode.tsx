@@ -94,6 +94,7 @@ export function ProjectMode({
   overview,
   paths,
   pathsError,
+  onRetryPaths,
   tour,
   onLearnAt,
   onContinue,
@@ -108,6 +109,7 @@ export function ProjectMode({
   overview: OverviewData | null;
   paths: PathsView | null;
   pathsError: boolean;
+  onRetryPaths?: () => void;
   tour: TourView | null;
   onLearnAt: (path: string, line?: number) => void;
   onContinue: () => void;
@@ -161,7 +163,7 @@ export function ProjectMode({
               Short routes through this code: lessons that cite real lines, missions where you find the code
               yourself, and checks. Progress is saved.
             </p>
-            <PathList view={paths} error={pathsError} onOpen={onStartPath} />
+            <PathList view={paths} error={pathsError} onRetry={onRetryPaths} onOpen={onStartPath} />
             {tour && tour.stops.length > 0 && (
               <p className="row" style={{ marginTop: 'var(--s4)' }}>
                 <span className="muted small">Prefer a quick look first?</span>

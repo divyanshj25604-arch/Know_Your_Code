@@ -2614,9 +2614,6 @@ input[aria-invalid='true'] {
   font-size: 0.8125rem;
   color: var(--kyc-text-muted);
 }
-.stage-task.task-done {
-  color: var(--kyc-text);
-}
 /* ---------- import onboarding ---------- */
 .import-split {
   display: grid;

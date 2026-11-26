@@ -4,6 +4,7 @@ import { buildProject, readPathAliases, toRelPath, type PathAliases } from './pr
 import { applyStableKeys } from './symbolKey';
 import { detectConcepts } from './concepts';
 import { emptyExpressModel, extractExpress, type ExpressModel } from './express';
+import { extractFastify } from './fastify';
 import { analysePython } from './python/analysePython';
 import type { PythonParse } from './python/syntax';
 import type {
@@ -1024,30 +1025,44 @@ export async function analyse(allFiles: AnalysisInput[], opts: AnalyseOptions = 
     }
   }
   let express: ExpressModel = emptyExpressModel();
+  const helpers = {
+    checker: ctx.checker,
+    relPath,
+    externalOrigin: (e: ts.Node) => externalOrigin(ctx, e),
+    resolveFile: (spec: string, containing: string) => resolveModule(ctx, spec, containing).rel,
+    enclosingSymbol: (n: Node) => enclosingSymbol(ctx, n),
+    functionSymbol: (n: Node) => {
+      const nn = Node.isPropertyAccessExpression(n) ? n.getNameNode() : n;
+      const sym: SymbolRow | null =
+        Node.isArrowFunction(n) || Node.isFunctionExpression(n) || Node.isMethodDeclaration(n)
+          ? (ctx.scopeNodes.get(n.compilerNode) ?? null)
+          : mappedSymbol(ctx, declsOf(ctx.checker.getSymbolAtLocation(nn.compilerNode), ctx.checker));
+      return sym && (sym.kind === 'function' || sym.kind === 'method') ? sym : null;
+    },
+  };
+  const parsed = analysed.filter((sf) => !failedFiles.some((f) => f.path === relPath(sf)));
   try {
-    express = extractExpress(
-      {
-        checker: ctx.checker,
-        relPath,
-        externalOrigin: (e) => externalOrigin(ctx, e),
-        resolveFile: (spec, containing) => resolveModule(ctx, spec, containing).rel,
-        enclosingSymbol: (n) => enclosingSymbol(ctx, n),
-        functionSymbol: (n) => {
-          const nn = Node.isPropertyAccessExpression(n) ? n.getNameNode() : n;
-          const sym: SymbolRow | null =
-            Node.isArrowFunction(n) || Node.isFunctionExpression(n)
-              ? (ctx.scopeNodes.get(n.compilerNode) ?? null)
-              : mappedSymbol(ctx, declsOf(ctx.checker.getSymbolAtLocation(nn.compilerNode), ctx.checker));
-          return sym && (sym.kind === 'function' || sym.kind === 'method') ? sym : null;
-        },
-      },
-      analysed.filter((sf) => !failedFiles.some((f) => f.path === relPath(sf))),
-    );
+    express = extractExpress(helpers, parsed);
   } catch (e) {
     ctx.diagnostics.push({
       path: '(express)',
       kind: 'analysis_failed',
       message: `express: ${(e as Error).message}`,
+    });
+  }
+  try {
+    const f = extractFastify(helpers, parsed);
+    express = {
+      routers: [...express.routers, ...f.routers],
+      uses: [...express.uses, ...f.uses],
+      routes: [...express.routes, ...f.routes],
+      clientCalls: express.clientCalls,
+    };
+  } catch (e) {
+    ctx.diagnostics.push({
+      path: '(fastify)',
+      kind: 'analysis_failed',
+      message: `fastify: ${(e as Error).message}`,
     });
   }
   // Python (core-4): its own adapter, merged into the same symbols, edges and route model.

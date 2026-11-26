@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ConceptBody, ConceptIndex } from '@kyc/contracts';
 import { api } from '../../api/client';
-import { EmptyState, ProvenanceTag, Skeleton } from '../ui';
+import { EmptyState, ErrorState, ProvenanceTag, Skeleton } from '../ui';
 import { queries } from '../../state/queryCache';
 
 type Lesson = { loading: boolean; error: string | null; body: ConceptBody | null };
@@ -21,13 +21,15 @@ export function Concepts({
   const [error, setError] = useState(false);
   const [lessons, setLessons] = useState<Record<string, Lesson>>({});
   const abort = useRef<AbortController | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    setError(false);
     queries
       .get(`concepts:${snapshotId}`, () => api.concepts(snapshotId))
       .then(setIndex)
       .catch(() => setError(true));
     return () => abort.current?.abort();
-  }, [snapshotId]);
+  }, [snapshotId, attempt]);
 
   const teach = (id: string) => {
     abort.current?.abort();
@@ -75,7 +77,7 @@ export function Concepts({
         that teaches the idea from those examples.
       </p>
       {error ? (
-        <p className="muted">Concepts couldn't be loaded.</p>
+        <ErrorState message="Concepts couldn't be loaded." onAction={() => setAttempt((n) => n + 1)} />
       ) : !index ? (
         <Skeleton lines={3} />
       ) : index.concepts.length === 0 ? (

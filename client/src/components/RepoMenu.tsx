@@ -29,17 +29,18 @@ export function RepoMenu({
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const [mine, setMine] = useState<MySnapshot[] | null>(null);
+  const [mineError, setMineError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const health = useHealth();
 
   useEffect(() => {
     if (!open) return;
-    if (mine === null)
+    if (mine === null && !mineError)
       api
         .mySnapshots()
         .then((r) => setMine(r.snapshots))
-        .catch(() => setMine([]));
+        .catch(() => setMineError(true));
     const away = (e: MouseEvent) => {
       if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
     };
@@ -55,7 +56,7 @@ export function RepoMenu({
       document.removeEventListener('mousedown', away);
       document.removeEventListener('keydown', esc);
     };
-  }, [open, mine]);
+  }, [open, mine, mineError]);
 
   const confirm = async () => {
     setBusy(true);
@@ -106,7 +107,15 @@ export function RepoMenu({
           >
             <span className="repo-name">{name}</span> <span className="muted small">current</span>
           </Link>
-          {mine === null && <p className="muted small popover-h">Loading…</p>}
+          {mine === null && !mineError && <p className="muted small popover-h">Loading…</p>}
+          {mineError && (
+            <p className="muted small popover-h" role="alert">
+              Your other repositories couldn't be loaded.{' '}
+              <button type="button" className="link" onClick={() => setMineError(false)}>
+                Retry
+              </button>
+            </p>
+          )}
           {others.map((m) => (
             <Link
               key={m.snapshotId}

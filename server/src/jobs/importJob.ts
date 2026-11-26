@@ -113,6 +113,9 @@ interface Fetched {
   contentHash: string;
 }
 
+/** Test files and folders: never presented as where the application starts. */
+const TEST_PATH =
+  /(^|\/)(tests?|__tests__|spec|e2e)(\/|\.py$)|[._-](test|spec)\.[a-z]+$|(^|\/)test_[^/]*\.py$|_test\.py$/;
 const CONFIG_FILES = new Set(['tsconfig.json', 'jsconfig.json', 'package.json']);
 const byPath = (a: { path: string }, b: { path: string }) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 
@@ -259,7 +262,30 @@ async function persistContent(ctx: RunContext, fetched: Fetched, result: Analysi
     const cnt = await counts(c, id);
     const top = await topSymbols(c, id, 5);
     const overview: FullOverview = {
-      ...buildOverview({ files: allFiles, manifests, imported, counts: cnt, top, skipped }),
+      ...buildOverview({
+        files: allFiles,
+        manifests,
+        imported,
+        counts: cnt,
+        top,
+        skipped,
+        entryHints: (
+          [
+            ...result.express.routers
+              .filter((r) => r.kind === 'app' && r.framework !== 'django')
+              .map((r) => r.path),
+            ...fetched.extracted.files
+              .filter(
+                (f) =>
+                  f.analysable &&
+                  f.path.endsWith('.py') &&
+                  /if\s+__name__\s*==\s*['"]__main__['"]/.test(f.content),
+              )
+              .map((f) => f.path)
+              .sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b)),
+          ] as string[]
+        ).filter((p) => !TEST_PATH.test(p)),
+      }),
       summary: { status: 'unavailable', provenance: 'explained' },
     };
     await markReady(

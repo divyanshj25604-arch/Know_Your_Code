@@ -8,23 +8,24 @@ const LABEL: Record<StageInfo['name'], string> = {
 };
 
 /**
- * The work each real stage does, in the order it happens. A task is ticked only when its whole stage has finished:
- * the server reports stages, not tasks, so nothing is shown as complete before it is.
+ * What each stage does, in the order it happens. This describes the work, not its outcome: the server reports stages,
+ * not tasks, so no line is ever ticked (a finished stage may have found no routes, for example). Only the stage's own
+ * state, from the server, is shown as done.
  */
-const TASKS: Record<StageInfo['name'], string[]> = {
-  fetching: ['Repository identified', 'Files retrieved'],
+const DOES: Record<StageInfo['name'], string[]> = {
+  fetching: ['Identifies the repository', 'Retrieves the files'],
   filtering: [
-    'Project structure extracted',
-    'Programming languages detected',
-    'Unsupported and secret files set aside',
+    'Extracts the project structure',
+    'Detects the programming languages',
+    'Sets aside unsupported and secret files',
   ],
   analysing: [
-    'Functions and classes extracted',
-    'Imports and dependencies resolved',
-    'API routes identified',
-    'Modules and application flows discovered',
+    'Extracts functions and classes',
+    'Resolves imports and dependencies',
+    'Looks for API routes',
+    'Looks for modules and application flows',
   ],
-  summarising: ['Project overview prepared'],
+  summarising: ['Prepares the project overview'],
 };
 
 const DESC: Record<StageInfo['name'], string> = {
@@ -69,14 +70,10 @@ export function StageProgress({ stages, source }: { stages: StageInfo[]; source?
             {s.name === 'fetching' && source === 'upload' ? 'Unpacking the ZIP you uploaded.' : DESC[s.name]}
           </span>
           {s.state !== 'skipped' && (
-            <ul className="stage-tasks" aria-label={`${LABEL[s.name]}: tasks`}>
-              {TASKS[s.name].map((t) => (
-                <li key={t} className={`stage-task task-${s.state === 'done' ? 'done' : s.state}`}>
-                  <span aria-hidden="true">
-                    {s.state === 'done' ? '✓' : s.state === 'running' ? '·' : '○'}
-                  </span>{' '}
+            <ul className="stage-tasks" aria-label={`${LABEL[s.name]}: what this stage does`}>
+              {DOES[s.name].map((t) => (
+                <li key={t} className="stage-task">
                   {t}
-                  {s.state === 'done' && <span className="sr-only"> (done)</span>}
                 </li>
               ))}
             </ul>

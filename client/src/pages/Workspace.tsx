@@ -7,7 +7,7 @@ import { CodeViewer, type Anchor, type ViewerHandle } from '../components/CodeVi
 import { ExplanationPanel } from '../components/ExplanationPanel';
 import { FileTree } from '../components/FileTree';
 import { RepoMenu } from '../components/RepoMenu';
-import { AiStatusBanner, Header, useHealth } from '../components/Shell';
+import { AiStatusBanner, Header, useHealthStatus } from '../components/Shell';
 import { EmptyState, ErrorState, Skeleton } from '../components/ui';
 import { useDepth } from '../hooks/usePrefs';
 import { useLearnGuide, usePaths, useTour } from '../hooks/useLearning';
@@ -34,7 +34,7 @@ export function Workspace() {
   const location = useLocation();
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
-  const health = useHealth();
+  const { health, failed: healthFailed } = useHealthStatus();
   const [depth, setDepth] = useDepth();
   const [snap, setSnap] = useState<SnapshotView | null>(null);
   const [snapError, setSnapError] = useState<ApiError | null>(null);
@@ -94,10 +94,9 @@ export function Workspace() {
       </ErrorShell>
     );
   }
-  if (snap && snap.status !== 'ready' && snap.status !== 'ready_partial') {
-    nav(`/r/${id}/processing`, { replace: true });
-    return null;
-  }
+  if (snap && snap.status !== 'ready' && snap.status !== 'ready_partial')
+    // <Navigate> navigates from an effect; calling nav() here would navigate during render.
+    return <Navigate to={`/r/${id}/processing`} replace />;
   if (!snap)
     return (
       <ErrorShell>
@@ -116,6 +115,7 @@ export function Workspace() {
       depth={depth}
       setDepth={setDepth}
       health={health}
+      healthFailed={healthFailed}
       initial={initial.current}
       onUrl={(path, line) =>
         setParams(path ? { path, ...(line ? { line: String(line) } : {}) } : {}, { replace: true })
@@ -168,6 +168,8 @@ function ExploreBody({
   const flows = useFlows(snap.id);
   const ann = useAnnotations(snap.repositoryId, readOnly);
   const [cursor, setCursor] = useState<{ entryId: string; line: number } | null>(null);
+  // Explaining a graph target failed before an explanation could start: the code still opens, with this message.
+  const [explainNotice, setExplainNotice] = useState<string | null>(null);
 
   // Where the code is, for the graph: the innermost declaration around the cursor the user placed in this stop, else
   // the declaration opened from a relation or node, else the declaration an explanation is about. The cursor wins so
@@ -223,6 +225,7 @@ function ExploreBody({
 
   /** Explain one line of code (a relationship's evidence) through the normal explanation pipeline. */
   const explainLine = async (p: string, line: number) => {
+    setExplainNotice(null);
     try {
       const f = await queries.get(`file:${snap.id}:${p}`, () => api.file(snap.id, p));
       const text = f.content.split('\n')[line - 1] ?? '';
@@ -234,6 +237,7 @@ function ExploreBody({
         depth,
       );
     } catch {
+      setExplainNotice("That line couldn't be loaded to explain it, so its code is opened instead.");
       ws.navigate(p, line, `${p.split('/').pop()}:${line}`);
     }
   };
@@ -269,6 +273,8 @@ function ExploreBody({
       onUrl={onUrl}
       bookmarkTarget={bookmarkTarget}
       askSnapshotId={readOnly ? undefined : snap.id}
+      notice={explainNotice}
+      onDismissNotice={() => setExplainNotice(null)}
       onCursor={(line) => entry && setCursor({ entryId: entry.id, line })}
       graph={
         <GraphPanel
@@ -347,6 +353,8 @@ function WorkspaceView({
   fileExpl,
   onCursor,
   askSnapshotId,
+  notice,
+  onDismissNotice,
 }: {
   ws: WorkspaceState;
   depth: Depth;
@@ -374,6 +382,9 @@ function WorkspaceView({
   onCursor?: (line: number) => void;
   /** Snapshot for repository questions; absent for share-link readers (asking needs the owner's account). */
   askSnapshotId?: string | undefined;
+  /** A short message about the last action (for example an explanation that couldn't start). */
+  notice?: string | null;
+  onDismissNotice?: () => void;
 }) {
   const viewer = useRef<ViewerHandle>(null);
   const [anchor, setAnchor] = useState<{ sel: Selection & { text?: string }; at: Anchor } | null>(null);
@@ -521,6 +532,14 @@ function WorkspaceView({
               </button>
             </p>
           )}
+          {notice && (
+            <p className="note" role="alert">
+              {notice}{' '}
+              <button type="button" className="link" onClick={onDismissNotice}>
+                Dismiss
+              </button>
+            </p>
+          )}
           {!entry && (ws.loading ? <Skeleton lines={6} /> : empty?.({ openFiles: () => setTreeOpen(true) }))}
           {entry && ws.file.status === 'loading' && <Skeleton lines={10} />}
           {entry && ws.file.status === 'error' && ws.file.error && (
@@ -655,6 +674,7 @@ function LearnHome({
   learning,
   paths,
   pathsError,
+  onRetryPaths,
   tour,
   onStartPath,
   onStartTour,
@@ -662,6 +682,7 @@ function LearnHome({
   learning: WorkspaceState;
   paths: PathsView | null;
   pathsError: boolean;
+  onRetryPaths: () => void;
   tour: TourView | null;
   onStartPath: (id: string) => void;
   onStartTour: () => void;
@@ -687,7 +708,13 @@ function LearnHome({
       )}
       <div className="guide-block">
         <h3>Learning paths</h3>
-        <PathList view={paths} error={pathsError} onOpen={onStartPath} headingLevel={3} />
+        <PathList
+          view={paths}
+          error={pathsError}
+          onRetry={onRetryPaths}
+          onOpen={onStartPath}
+          headingLevel={3}
+        />
       </div>
       {tour && tour.stops.length > 0 && (
         <div className="guide-block">
@@ -795,6 +822,7 @@ function Loaded({
   depth,
   setDepth,
   health,
+  healthFailed,
   initial,
   onUrl,
   onDeleted,
@@ -803,7 +831,8 @@ function Loaded({
   mode: Mode;
   depth: Depth;
   setDepth: (d: Depth) => void;
-  health: ReturnType<typeof useHealth>;
+  health: ReturnType<typeof useHealthStatus>['health'];
+  healthFailed: boolean;
   initial: { path: string | null; line: number | null };
   onUrl: (path: string | null, line: number | null) => void;
   onDeleted: () => void;
@@ -823,7 +852,10 @@ function Loaded({
     if (id) setGraphView('flows');
   };
   const paths = usePaths(snap.id);
-  const tour = useTour(snap.id);
+  // Here the tour is only offered: if it failed to load it is simply not offered (the tour itself shows the error,
+  // with Retry), so the recommended next step still appears.
+  const tourState = useTour(snap.id);
+  const tour: TourView | null = tourState.tour ?? (tourState.error ? { stops: [] } : null);
   // Bookmarks belong to the importing account: a share-link reader gets no bookmark button (the server would 404).
   const bookmarkTarget = share ? undefined : { repositoryId: snap.repositoryId, commitSha: snap.commitSha };
   const name = repoName(snap.repository);
@@ -860,7 +892,7 @@ function Loaded({
         />
         <ModeNav snapshotId={snap.id} />
       </Header>
-      <AiStatusBanner health={health} />
+      <AiStatusBanner health={health} failed={healthFailed} />
       {mode === 'project' && (
         <div style={{ overflow: 'auto', flex: 1 }}>
           <ProjectMode
@@ -869,6 +901,7 @@ function Loaded({
             overview={learning.overview}
             paths={paths.view}
             pathsError={paths.error}
+            onRetryPaths={paths.reload}
             tour={tour}
             onLearnAt={(p, l) => {
               learning.openFile(p, l);
@@ -940,6 +973,7 @@ function Loaded({
                 learning={learning}
                 paths={paths.view}
                 pathsError={paths.error}
+                onRetryPaths={paths.reload}
                 tour={tour}
                 onStartPath={(id) => setGuide({ kind: 'path', id })}
                 onStartTour={() => setGuide({ kind: 'tour' })}

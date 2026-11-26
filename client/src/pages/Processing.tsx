@@ -15,6 +15,8 @@ export function Processing() {
   const [snap, setSnap] = useState<SnapshotView | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [slow, setSlow] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
   const started = useRef(Date.now());
 
   useEffect(() => {
@@ -49,7 +51,21 @@ export function Processing() {
   }, [id, nav]);
 
   const cancel = async () => {
-    if (snap) await api.deleteRepo(snap.repositoryId).catch(() => undefined);
+    setCancelError(null);
+    if (snap) {
+      setCancelling(true);
+      try {
+        await api.deleteRepo(snap.repositoryId);
+      } catch (e) {
+        // Stay here: the import keeps running, and leaving would hide that it wasn't cancelled.
+        setCancelError(
+          `${e instanceof ApiError ? e.message : 'The import could not be cancelled.'} It is still running.`,
+        );
+        return;
+      } finally {
+        setCancelling(false);
+      }
+    }
     nav('/start');
   };
 
@@ -65,7 +81,9 @@ export function Processing() {
           title={snap ? repoName(snap.repository) : 'Opening repository…'}
           lede="We read the code without running it. The project opens on its own when analysis finishes."
         />
-        {error && !snap && <ErrorState code={error.code} message={error.message} />}
+        {/* Before the first load any error shows; after it, only one that stopped the polling (a retryable one is
+            retried quietly, and the stages stay current). */}
+        {error && (!snap || !error.retryable) && <ErrorState code={error.code} message={error.message} />}
         {snap && (
           <div role="status" aria-live="polite">
             <StageProgress stages={snap.stages} source={snap.repository.source} />
@@ -96,11 +114,12 @@ export function Processing() {
         )}
         {!failed && snap?.status !== 'expired' && (
           <div className="row">
-            <button type="button" className="btn" onClick={() => void cancel()}>
-              Cancel
+            <button type="button" className="btn" onClick={() => void cancel()} disabled={cancelling}>
+              {cancelling ? 'Cancelling…' : 'Cancel'}
             </button>
           </div>
         )}
+        {cancelError && <ErrorState message={cancelError} onAction={() => void cancel()} />}
         {!failed && snap?.status !== 'expired' && (
           <section className="card" aria-labelledby="next-h">
             <h2 id="next-h" className="card-h">

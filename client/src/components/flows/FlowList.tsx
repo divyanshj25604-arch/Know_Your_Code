@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FlowsView } from '@kyc/contracts';
 import { api } from '../../api/client';
-import { EmptyState, ProvenanceTag, Skeleton } from '../ui';
+import { EmptyState, ErrorState, ProvenanceTag, Skeleton } from '../ui';
 import { queries } from '../../state/queryCache';
 
 /**
@@ -20,13 +20,23 @@ export function FlowList({
 }) {
   const [view, setView] = useState<FlowsView | null>(null);
   const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const retry = () => setAttempt((n) => n + 1);
   useEffect(() => {
+    setError(false);
     queries
       .get(`flows:${snapshotId}`, () => api.flows(snapshotId))
       .then(setView)
       .catch(() => setError(true));
-  }, [snapshotId]);
+  }, [snapshotId, attempt]);
   if (compact) {
+    if (error)
+      return (
+        <section className="section" aria-labelledby="flows-c-h">
+          <h3 id="flows-c-h">Walk a request flow</h3>
+          <ErrorState message="Request flows couldn't be loaded." onAction={retry} />
+        </section>
+      );
     if (!view?.available || view.flows.length === 0) return null;
     return (
       <section className="section" aria-labelledby="flows-c-h">
@@ -56,7 +66,7 @@ export function FlowList({
         be walked step by step beside the code.
       </p>
       {error ? (
-        <p className="muted">Request flows couldn't be loaded.</p>
+        <ErrorState message="Request flows couldn't be loaded." onAction={retry} />
       ) : !view ? (
         <Skeleton lines={3} />
       ) : !view.available ? (
