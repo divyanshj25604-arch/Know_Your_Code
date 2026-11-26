@@ -23,6 +23,16 @@ interface BuildOpts {
 export async function buildContextPack(o: BuildOpts): Promise<ContextPack> {
   const store = new PgGraphStore(o.db, o.snapshotId);
   const focus = o.resolved.symbol ? await store.symbol(o.resolved.symbol.id) : null;
+  const routes = focus
+    ? (
+        await o.db.query<{ name: string; kind: string }>(
+          `SELECT DISTINCT f.name, st.kind FROM flow_steps st JOIN flows f ON f.id = st.flow_id
+            WHERE f.snapshot_id = $1 AND st.symbol_id = $2 AND st.kind IN ('handler','middleware','call')
+            ORDER BY f.name LIMIT 6`,
+          [o.snapshotId, focus.id],
+        )
+      ).rows.map((r) => `${r.name} (${r.kind === 'call' ? 'called while handling it' : r.kind})`)
+    : [];
   return planContext(store, {
     intent: o.intent ?? (o.question ? 'followup' : 'explain'),
     selection: o.selection,
@@ -32,5 +42,6 @@ export async function buildContextPack(o: BuildOpts): Promise<ContextPack> {
     ...(o.question ? { question: o.question } : {}),
     ...(o.facts !== undefined ? { facts: o.facts } : {}),
     ...(o.hops ? { hops: o.hops } : {}),
+    ...(routes.length ? { routes } : {}),
   });
 }

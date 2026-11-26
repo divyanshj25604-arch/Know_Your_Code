@@ -21,6 +21,8 @@ export interface PlanRequest {
   question?: string;
   maxTokens: number;
   facts?: { frameworks: string[]; languages: Record<string, number> } | null;
+  /** Request flows the focus takes part in, e.g. "GET /api/users/:id (handler)": full URLs the code alone hides. */
+  routes?: string[];
   /** Flow plans only: how many call hops to follow from the focus (1–4, default 3). */
   hops?: number;
 }
@@ -240,7 +242,7 @@ export async function planContext(store: GraphStore, req: PlanRequest): Promise<
   const importLines = selLines
     .slice(0, 60)
     .map((l, i) => ({ l, n: i + 1 }))
-    .filter(({ l }) => /^\s*(import\b|const\s.+=\s*require\(|.+\brequire\()/.test(l));
+    .filter(({ l }) => /^\s*(import\b|from\s+\S+\s+import\b|const\s.+=\s*require\(|.+\brequire\()/.test(l));
   if (importLines.length) {
     const first = importLines[0]!.n;
     const last = importLines[importLines.length - 1]!.n;
@@ -253,6 +255,15 @@ export async function planContext(store: GraphStore, req: PlanRequest): Promise<
       'PROJECT_FACTS',
       `frameworks: ${req.facts.frameworks.join(', ') || 'none detected'}; languages (file counts): ${JSON.stringify(req.facts.languages)}`,
       150,
+    );
+  }
+
+  // 8b. Request flows (recognised framework patterns) the focus takes part in.
+  if (req.routes?.length) {
+    pack.text(
+      'ROUTES',
+      `request flows this code takes part in (framework patterns, with mount prefixes applied): ${req.routes.slice(0, 6).join('; ')}`,
+      120,
     );
   }
 

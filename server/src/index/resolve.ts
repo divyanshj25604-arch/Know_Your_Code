@@ -1,6 +1,6 @@
 import type { ResolveResponse, Selection } from '@kyc/contracts';
 import type { Db } from '../db/pool';
-import { KycError, classifySelection } from '@kyc/core';
+import { KycError, classifyByOutline, classifySelection } from '@kyc/core';
 import { getFileContent } from './files';
 import { enclosingSymbol, symbolsInFile } from './symbols';
 
@@ -23,7 +23,25 @@ export async function resolveSelection(
     (await db.query<{ analysable: boolean }>('SELECT analysable FROM files WHERE id=$1', [file.id])).rows[0]
       ?.analysable ?? false;
   const imports = analysable ? await symbolsInFile(db, snapshotId, sel.path, ['import']) : [];
-  const classified = classifySelection(sel.path, file.content, sel, new Set(imports.map((i) => i.name)));
+  const importedNames = new Set(imports.map((i) => i.name));
+  // Python has no in-process parser on this path: classify from the stored declarations instead.
+  const classified = sel.path.endsWith('.py')
+    ? classifyByOutline(
+        file.content,
+        sel,
+        (analysable
+          ? await symbolsInFile(db, snapshotId, sel.path, ['function', 'method', 'class'])
+          : []
+        ).map((x) => ({
+          kind: x.kind,
+          name: x.name,
+          startLine: x.startLine,
+          endLine: x.endLine,
+          topLevel: x.topLevel,
+        })),
+        importedNames,
+      )
+    : classifySelection(sel.path, file.content, sel, importedNames);
 
   const symbol = analysable ? await enclosingSymbol(db, snapshotId, sel.path, sel) : null;
   let kind = classified.kind;

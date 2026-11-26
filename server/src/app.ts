@@ -20,7 +20,14 @@ import { registerGraphRoutes } from './http/graphRoutes';
 import { registerSecurity } from './http/security';
 
 /** Display names of the AI providers, for the privacy notice. */
-const PROVIDER_NAMES = { anthropic: 'Anthropic', groq: 'Groq' } as const;
+const PROVIDER_NAMES = {
+  anthropic: 'Anthropic',
+  groq: 'Groq',
+  ollama: 'Ollama (a model running on this server)',
+  openrouter: 'OpenRouter',
+  gemini: 'Google Gemini',
+  openai_compat: 'the configured OpenAI-compatible AI service',
+} as const;
 
 export interface AppDeps {
   config: Config;

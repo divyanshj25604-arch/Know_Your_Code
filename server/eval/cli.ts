@@ -5,7 +5,7 @@
  *   npm run eval -w server -- --baseline eval/baselines/fake.json
  *   npm run eval:live -w server                    # real model: GATED, see below
  *
- * Options: --provider fake|anthropic|groq, --baseline <report.json>, --out <dir>, --tolerance <rate>,
+ * Options: --provider fake|ollama|anthropic|groq|openrouter|gemini, --baseline <report.json>, --out <dir>, --tolerance <rate>,
  *          --fail-on-threshold (exit 1 when a proposed threshold is missed).
  *
  * Live runs spend money and are refused unless every gate is open:
@@ -36,6 +36,12 @@ function arg(name: string): string | undefined {
 export function liveGate(provider: string, env: NodeJS.ProcessEnv): string | null {
   if (provider === 'fake') return null;
   const problems: string[] = [];
+  // A local Ollama model costs nothing and sends nothing off the machine: only the model names are required.
+  if (provider === 'ollama') {
+    for (const k of ['MODEL_FAST', 'MODEL_STRONG'])
+      if (!env[k]) problems.push(`${k} must name a local Ollama model (ollama list).`);
+    return problems.length ? problems.join('\n  - ') : null;
+  }
   if (env.KYC_LIVE_EVAL_APPROVED !== 'yes')
     problems.push(
       'KYC_LIVE_EVAL_APPROVED=yes is not set. Live evaluation waits for P0.2 (real-model baseline) and an approved budget.',
@@ -43,8 +49,14 @@ export function liveGate(provider: string, env: NodeJS.ProcessEnv): string | nul
   const budget = Number(env.KYC_EVAL_BUDGET_USD);
   if (!env.KYC_EVAL_BUDGET_USD || !Number.isFinite(budget) || budget <= 0)
     problems.push('KYC_EVAL_BUDGET_USD must be set to the approved spend in USD (e.g. 2).');
-  const key = provider === 'groq' ? 'GROQ_API_KEY' : 'ANTHROPIC_API_KEY';
-  if (provider !== 'anthropic' && provider !== 'groq') problems.push(`unknown provider "${provider}"`);
+  const keys: Record<string, string> = {
+    anthropic: 'ANTHROPIC_API_KEY',
+    groq: 'GROQ_API_KEY',
+    openrouter: 'OPENROUTER_API_KEY',
+    gemini: 'GEMINI_API_KEY',
+  };
+  const key = keys[provider];
+  if (!key) problems.push(`unknown provider "${provider}"`);
   else if (!env[key]) problems.push(`${key} is not set.`);
   return problems.length ? problems.join('\n  - ') : null;
 }
@@ -59,7 +71,8 @@ async function main() {
   const databaseUrl =
     process.env.EVAL_DATABASE_URL ?? process.env.TEST_DATABASE_URL ?? 'postgres://localhost/kyc_test';
   const db = createPool(databaseUrl);
-  const budgetUsd = provider === 'fake' ? 100 : Number(process.env.KYC_EVAL_BUDGET_USD);
+  const budgetUsd =
+    provider === 'fake' || provider === 'ollama' ? 100 : Number(process.env.KYC_EVAL_BUDGET_USD);
   let llm;
   if (provider === 'fake') llm = new FakeLlm();
   else {
@@ -77,6 +90,10 @@ async function main() {
     'ANTHROPIC_API_KEY',
     'GROQ_API_KEY',
     'GROQ_API_BASE',
+    'OLLAMA_API_BASE',
+    'OPENROUTER_API_KEY',
+    'GEMINI_API_KEY',
+    'LLM_REASONING_EFFORT',
     'MODEL_FAST',
     'MODEL_STRONG',
     'AI_TIMEOUT_MS',

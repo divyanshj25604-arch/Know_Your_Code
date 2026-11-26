@@ -11,7 +11,7 @@ import {
   type Relations,
   type Selection,
 } from '@kyc/contracts';
-import { KycError, planExamples, relationsOf } from '@kyc/core';
+import { KycError, planExamples, relationsOf, planRepoQuestion, type EvidenceEdge } from '@kyc/core';
 import type { Config } from '../config/env';
 import type { Db } from '../db/pool';
 import { getFileContent } from '../index/files';
@@ -559,6 +559,89 @@ export class AiService {
       refsStripped: env.refsStripped,
       evidence: summary(env),
     });
+  }
+
+  // ------------------------------------------------------------------ questions about the whole repository
+
+  /**
+   * Answer a question about the repository with no code selected: targeted retrieval (matching declarations with
+   * their verified neighbours, a few textual matches, stored project facts), never the whole repository.
+   */
+  async streamAsk(
+    o: { ownerId: string; snapshotId: string; question: string; depth: Depth },
+    emit: Emit,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const cap = CAPABILITIES.ask_repo;
+    const graph = new PgGraphStore(this.db, o.snapshotId);
+    const db = this.db;
+    const sid = o.snapshotId;
+    const pack = await planRepoQuestion(
+      {
+        async searchSymbols(word, limit) {
+          const r = await db.query<{ id: string }>(
+            `SELECT s.id FROM symbols s JOIN files f ON f.id = s.file_id
+              WHERE s.snapshot_id=$1 AND s.kind IN ('function','method','class') AND s.name ILIKE $2
+                AND f.path !~* '(^|/)(tests?|__tests__|spec|fixtures?|mocks?)/|\\.(test|spec)\\.[a-z]+$'
+              ORDER BY (lower(s.name) = lower($3)) DESC, length(s.name), f.path, s.start_line LIMIT $4`,
+            [sid, `%${word.replace(/[%_\\]/g, '\\$&')}%`, word, limit],
+          );
+          const out = [];
+          for (const row of r.rows) {
+            const s = await graph.symbol(row.id);
+            if (s) out.push(s);
+          }
+          return out;
+        },
+        fileText: (path) => graph.fileText(path),
+        lexical: (word, limit) => graph.lexical(word, limit),
+        async neighbours(symbolId) {
+          const [inb, outb] = await Promise.all([graph.inbound(symbolId), graph.outbound(symbolId)]);
+          const self = await graph.symbol(symbolId);
+          const edges: EvidenceEdge[] = [];
+          const callers: string[] = [];
+          const callees: string[] = [];
+          for (const e of inb) {
+            if (e.provenance !== 'verified' || !e.source.name) continue;
+            callers.push(`${e.source.name} (${e.source.path}:${e.line})`);
+            edges.push({
+              id: e.id,
+              type: e.type,
+              from: e.source.name,
+              to: self?.name ?? '',
+              path: e.source.path,
+              line: e.line,
+            });
+          }
+          for (const e of outb) {
+            if (e.provenance !== 'verified' || !e.target.name || e.reason) continue;
+            callees.push(e.target.name);
+            edges.push({
+              id: e.id,
+              type: e.type,
+              from: self?.name ?? '',
+              to: e.target.name,
+              path: e.source.path,
+              line: e.line,
+            });
+          }
+          return {
+            edges: edges.slice(0, 16),
+            callers: [...new Set(callers)],
+            callees: [...new Set(callees)],
+          };
+        },
+      },
+      { question: o.question, maxTokens: cap.budget, facts: await store.repoFacts(this.db, o.snapshotId) },
+    );
+    const env = await this.exec.run(cap, { question: o.question, depth: o.depth }, pack, {
+      ownerId: o.ownerId,
+      snapshotId: o.snapshotId,
+      ...(signal ? { signal } : {}),
+      onProgress: this.progress(emit, cap.id),
+    });
+    emit('answer', env.payload);
+    emit('done', { refsStripped: env.refsStripped, evidence: summary(env) });
   }
 
   // ------------------------------------------------------------------ assess and grade

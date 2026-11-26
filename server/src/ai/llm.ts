@@ -3,8 +3,9 @@ import type { Config } from '../config/env';
 import { KycError } from '@kyc/core';
 import { FakeLlm } from './fake';
 import { GroqLlm } from './groq';
+import { OpenAiCompatLlm } from './openaiCompat';
 
-export type LlmTask = 'explain' | 'followup' | 'concept' | 'check' | 'overview' | 'flow' | 'grade';
+export type LlmTask = 'explain' | 'followup' | 'concept' | 'check' | 'overview' | 'flow' | 'grade' | 'ask';
 
 export interface LlmCall {
   task: LlmTask;
@@ -33,7 +34,7 @@ export interface LlmOutput {
 
 /** Provider boundary (docs/10 §7). Nothing outside src/ai/llm.ts knows about a specific provider. */
 export interface LlmClient {
-  readonly kind: 'anthropic' | 'fake' | 'groq';
+  readonly kind: 'anthropic' | 'fake' | 'groq' | 'openai_compat';
   complete(call: LlmCall): Promise<LlmOutput>;
   /**
    * Optional streaming variant: `onText` receives output as it is generated, and the result is the same as
@@ -167,12 +168,51 @@ export class AnthropicLlm implements LlmClient {
 }
 
 export { GroqLlm } from './groq';
+export { OpenAiCompatLlm } from './openaiCompat';
 
 export function createLlm(config: Config, log?: { warn: (o: object, m: string) => void }): LlmClient | null {
   if (config.LLM_PROVIDER === 'fake') return new FakeLlm();
   if (config.LLM_PROVIDER === 'groq') {
     if (!config.GROQ_API_KEY) return null;
     return new GroqLlm(config.GROQ_API_KEY, config.GROQ_API_BASE, log);
+  }
+  const effort = config.LLM_REASONING_EFFORT;
+  if (config.LLM_PROVIDER === 'ollama')
+    return new OpenAiCompatLlm({
+      provider: 'ollama',
+      baseURL: config.OLLAMA_API_BASE,
+      reasoningEffort: effort ?? 'none',
+      ...(log ? { log } : {}),
+    });
+  if (config.LLM_PROVIDER === 'openrouter') {
+    if (!config.OPENROUTER_API_KEY) return null;
+    return new OpenAiCompatLlm({
+      provider: 'openrouter',
+      baseURL: config.OPENROUTER_API_BASE,
+      apiKey: config.OPENROUTER_API_KEY,
+      reasoningEffort: effort,
+      ...(log ? { log } : {}),
+    });
+  }
+  if (config.LLM_PROVIDER === 'gemini') {
+    if (!config.GEMINI_API_KEY) return null;
+    return new OpenAiCompatLlm({
+      provider: 'gemini',
+      baseURL: config.GEMINI_API_BASE,
+      apiKey: config.GEMINI_API_KEY,
+      reasoningEffort: effort,
+      ...(log ? { log } : {}),
+    });
+  }
+  if (config.LLM_PROVIDER === 'openai_compat') {
+    if (!config.OPENAI_COMPAT_API_BASE) return null;
+    return new OpenAiCompatLlm({
+      provider: 'openai_compat',
+      baseURL: config.OPENAI_COMPAT_API_BASE,
+      apiKey: config.OPENAI_COMPAT_API_KEY,
+      reasoningEffort: effort,
+      ...(log ? { log } : {}),
+    });
   }
   if (!config.ANTHROPIC_API_KEY) return null;
   return new AnthropicLlm(config.ANTHROPIC_API_KEY, log);

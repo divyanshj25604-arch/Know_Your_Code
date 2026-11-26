@@ -156,7 +156,7 @@ describe('evaluation run on the test provider (P4.3)', () => {
     ).rejects.toThrow(/refusing to run the evaluation on database "kyc_production"/);
   });
 
-  it('has cases for all seven capabilities', () => {
+  it('has cases for every capability', () => {
     expect([...new Set(EVAL_CASES.map((c) => c.capability))].sort()).toEqual([...CAPABILITY_IDS].sort());
     expect(new Set(EVAL_CASES.map((c) => c.id)).size).toBe(EVAL_CASES.length);
   });

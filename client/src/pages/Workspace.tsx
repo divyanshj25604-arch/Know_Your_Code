@@ -151,7 +151,7 @@ function ExploreBody({
   depth: Depth;
   setDepth: (d: Depth) => void;
   onUrl: (path: string | null, line: number | null) => void;
-  bookmarkTarget: { repositoryId: string; commitSha: string | null };
+  bookmarkTarget: { repositoryId: string; commitSha: string | null } | undefined;
   readOnly: boolean;
   view: GraphView;
   onView: (v: GraphView) => void;
@@ -268,6 +268,7 @@ function ExploreBody({
       setDepth={setDepth}
       onUrl={onUrl}
       bookmarkTarget={bookmarkTarget}
+      askSnapshotId={readOnly ? undefined : snap.id}
       onCursor={(line) => entry && setCursor({ entryId: entry.id, line })}
       graph={
         <GraphPanel
@@ -345,6 +346,7 @@ function WorkspaceView({
   graph,
   fileExpl,
   onCursor,
+  askSnapshotId,
 }: {
   ws: WorkspaceState;
   depth: Depth;
@@ -370,6 +372,8 @@ function WorkspaceView({
   fileExpl?: ReactNode;
   /** The user moved the cursor in the code (code → graph). */
   onCursor?: (line: number) => void;
+  /** Snapshot for repository questions; absent for share-link readers (asking needs the owner's account). */
+  askSnapshotId?: string | undefined;
 }) {
   const viewer = useRef<ViewerHandle>(null);
   const [anchor, setAnchor] = useState<{ sel: Selection & { text?: string }; at: Anchor } | null>(null);
@@ -601,7 +605,13 @@ function WorkspaceView({
           <button type="button" className="sheet-close btn btn-small" onClick={() => setSheet(false)}>
             Close
           </button>
-          <ExplanationPanel ws={ws} depth={depth} onDepth={setDepth} onOpenRef={openRef} />
+          <ExplanationPanel
+            ws={ws}
+            depth={depth}
+            onDepth={setDepth}
+            onOpenRef={openRef}
+            {...(askSnapshotId ? { snapshotId: askSnapshotId, canAsk: true } : {})}
+          />
         </div>
       </div>
     </>
@@ -814,7 +824,8 @@ function Loaded({
   };
   const paths = usePaths(snap.id);
   const tour = useTour(snap.id);
-  const bookmarkTarget = { repositoryId: snap.repositoryId, commitSha: snap.commitSha };
+  // Bookmarks belong to the importing account: a share-link reader gets no bookmark button (the server would 404).
+  const bookmarkTarget = share ? undefined : { repositoryId: snap.repositoryId, commitSha: snap.commitSha };
   const name = repoName(snap.repository);
 
   useEffect(() => {
@@ -904,6 +915,7 @@ function Loaded({
           depth={depth}
           setDepth={setDepth}
           bookmarkTarget={bookmarkTarget}
+          askSnapshotId={share ? undefined : snap.id}
           guide={(place) =>
             guide.kind === 'path' ? (
               <PathPlayer

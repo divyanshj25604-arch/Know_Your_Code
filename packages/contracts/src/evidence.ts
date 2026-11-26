@@ -13,6 +13,7 @@ export const CAPABILITY_IDS = [
   'assess',
   'grade',
   'summarise_project',
+  'ask_repo',
 ] as const;
 export type CapabilityId = (typeof CAPABILITY_IDS)[number];
 

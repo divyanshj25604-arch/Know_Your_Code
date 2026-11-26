@@ -1,5 +1,6 @@
 import type { CapabilityId } from '@kyc/contracts';
 import type { Capability } from './capability';
+import { askRepo } from './capabilities/askRepo';
 import { assess } from './capabilities/assess';
 import { explainFlow } from './capabilities/explainFlow';
 import { explainSelection } from './capabilities/explainSelection';
@@ -17,4 +18,5 @@ export const CAPABILITIES = {
   assess,
   grade,
   summarise_project: summariseProject,
+  ask_repo: askRepo,
 } as const satisfies Record<CapabilityId, Capability<never, unknown>>;

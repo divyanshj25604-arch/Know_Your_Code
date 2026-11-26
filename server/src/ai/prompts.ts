@@ -56,6 +56,10 @@ export function followupTask(depth: Depth): string {
   return `TASK: answer the student's follow-up question about the selected code and its surroundings, using the same grounding rules.\n${DEPTH_TEXT[depth]}\nIf the question is unrelated to programming or this repository, answer in one or two sentences and steer back to the selection. If the code cannot answer it, say "The code here doesn't show this" and name what would. Keep it under about 150 words.`;
 }
 
+export function askRepoTask(depth: Depth): string {
+  return `TASK: answer the student's question about this repository as a whole. Use PROJECT_FACTS for what the project is made of and the numbered snippets for how it works; cite every specific claim with a {path, line} from the snippets. VERIFIED_RELATIONS are facts; do not add other callers or callees.\n${DEPTH_TEXT[depth]}\nIf the snippets do not contain the answer, say "The code I was shown doesn't answer this" and name the file, function or route the student could open next (from PROJECT_FACTS). Keep it under about 180 words.`;
+}
+
 export function conceptTask(conceptId: string, label: string): string {
   return `TASK: teach the concept "${label}" (id: ${conceptId}) using THIS code as the example.\nGive a plain-language explanation first, then the technical term, then 1-3 places "inYourCode" that show the concept, each with a path and a line that appears in the snippets. Only if the snippets contain no instance, give a short generic example and say so in "backToCode". Optionally add one "spotIt" question the student can answer from the shown code. Keep it under about 180 words.`;
 }

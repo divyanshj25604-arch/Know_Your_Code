@@ -1,7 +1,7 @@
 {
   "kind": "kyc-ai-eval",
   "version": 1,
-  "startedAt": "2026-11-12T10:57:28.624Z",
+  "startedAt": "2026-11-26T06:31:09.320Z",
   "provider": "fake",
   "models": {
     "fast": "claude-haiku-5-5",
@@ -28,7 +28,7 @@
         "missingCites": 0,
         "forbiddenMentions": 0,
         "missingMentions": 0,
-        "inputTokens": 1067,
+        "inputTokens": 1084,
         "outputTokens": 257,
         "latencyMs": 0,
         "firstTokenMs": null
@@ -53,7 +53,7 @@
         "missingCites": 0,
         "forbiddenMentions": 0,
         "missingMentions": 0,
-        "inputTokens": 1071,
+        "inputTokens": 1088,
         "outputTokens": 222,
         "latencyMs": 0,
         "firstTokenMs": null
@@ -78,7 +78,7 @@
         "missingCites": 0,
         "forbiddenMentions": 0,
         "missingMentions": 0,
-        "inputTokens": 1518,
+        "inputTokens": 1532,
         "outputTokens": 328,
         "latencyMs": 0,
         "firstTokenMs": null
@@ -103,7 +103,7 @@
         "missingCites": 0,
         "forbiddenMentions": 0,
         "missingMentions": 0,
-        "inputTokens": 1260,
+        "inputTokens": 1296,
         "outputTokens": 144,
         "latencyMs": 0,
         "firstTokenMs": null
@@ -241,6 +241,31 @@
       }
     },
     {
+      "id": "ask-notes-api-login",
+      "capability": "ask_repo",
+      "pass": true,
+      "failures": [],
+      "details": [],
+      "metrics": {
+        "calls": 1,
+        "schemaInvalidCalls": 0,
+        "truncatedCalls": 0,
+        "refusals": 0,
+        "refsTotal": 1,
+        "refsStripped": 0,
+        "claims": 3,
+        "claimsDowngraded": 0,
+        "expectedCites": 1,
+        "missingCites": 0,
+        "forbiddenMentions": 0,
+        "missingMentions": 0,
+        "inputTokens": 1210,
+        "outputTokens": 59,
+        "latencyMs": 0,
+        "firstTokenMs": null
+      }
+    },
+    {
       "id": "summary-notes-api",
       "capability": "summarise_project",
       "pass": false,
@@ -259,9 +284,9 @@
         "missingCites": 0,
         "forbiddenMentions": 0,
         "missingMentions": 1,
-        "inputTokens": 971,
+        "inputTokens": 1063,
         "outputTokens": 26,
-        "latencyMs": 0,
+        "latencyMs": 1,
         "firstTokenMs": null
       }
     },
@@ -284,7 +309,7 @@
         "missingCites": 0,
         "forbiddenMentions": 0,
         "missingMentions": 1,
-        "inputTokens": 876,
+        "inputTokens": 922,
         "outputTokens": 26,
         "latencyMs": 0,
         "firstTokenMs": null
@@ -292,21 +317,36 @@
     }
   ],
   "overall": {
-    "cases": 11,
-    "passed": 7,
-    "passRate": 0.6363636363636364,
+    "cases": 12,
+    "passed": 8,
+    "passRate": 0.6666666666666666,
     "schemaFailureRate": 0,
-    "missingCitationRate": 0.3333333333333333,
+    "missingCitationRate": 0.2857142857142857,
     "unsupportedClaimRate": 0,
     "incompleteOutputRate": 0,
-    "invalidCitationRate": 0.043478260869565216,
-    "calls": 11,
-    "inputTokens": 11006,
-    "outputTokens": 1388,
+    "invalidCitationRate": 0.041666666666666664,
+    "calls": 12,
+    "inputTokens": 12438,
+    "outputTokens": 1447,
     "p50LatencyMs": 0,
-    "maxLatencyMs": 0
+    "maxLatencyMs": 1
   },
   "byCapability": {
+    "ask_repo": {
+      "cases": 1,
+      "passed": 1,
+      "passRate": 1,
+      "schemaFailureRate": 0,
+      "missingCitationRate": 0,
+      "unsupportedClaimRate": 0,
+      "incompleteOutputRate": 0,
+      "invalidCitationRate": 0,
+      "calls": 1,
+      "inputTokens": 1210,
+      "outputTokens": 59,
+      "p50LatencyMs": 0,
+      "maxLatencyMs": 0
+    },
     "assess": {
       "cases": 2,
       "passed": 2,
@@ -332,7 +372,7 @@
       "incompleteOutputRate": 0,
       "invalidCitationRate": 0,
       "calls": 1,
-      "inputTokens": 1260,
+      "inputTokens": 1296,
       "outputTokens": 144,
       "p50LatencyMs": 0,
       "maxLatencyMs": 0
@@ -347,7 +387,7 @@
       "incompleteOutputRate": 0,
       "invalidCitationRate": 0,
       "calls": 3,
-      "inputTokens": 3656,
+      "inputTokens": 3704,
       "outputTokens": 807,
       "p50LatencyMs": 0,
       "maxLatencyMs": 0
@@ -392,10 +432,10 @@
       "incompleteOutputRate": 0,
       "invalidCitationRate": 0,
       "calls": 2,
-      "inputTokens": 1847,
+      "inputTokens": 1985,
       "outputTokens": 52,
-      "p50LatencyMs": 0,
-      "maxLatencyMs": 0
+      "p50LatencyMs": 1,
+      "maxLatencyMs": 1
     },
     "teach_concept": {
       "cases": 1,
@@ -424,7 +464,7 @@
     {
       "metric": "missingCitationRate",
       "scope": "all",
-      "value": 0.3333333333333333,
+      "value": 0.2857142857142857,
       "limit": "<= 0.1",
       "ok": false
     },
@@ -445,8 +485,15 @@
     {
       "metric": "invalidCitationRate",
       "scope": "all",
-      "value": 0.043478260869565216,
+      "value": 0.041666666666666664,
       "limit": "<= 0.05",
+      "ok": true
+    },
+    {
+      "metric": "passRate",
+      "scope": "ask_repo",
+      "value": 1,
+      "limit": ">= 0.9",
       "ok": true
     },
     {

@@ -262,6 +262,15 @@ export async function runEval(o: RunEvalOptions): Promise<EvalReport> {
               const r = await d.post(`/api/v1/checks/${checkId}/answer`, { text: req.answer });
               return r.statusCode >= 400 ? errorCode(r) : null;
             }
+            case 'ask': {
+              const r = await d.sse(`/api/v1/snapshots/${snapshotId}/ask`, { question: req.text });
+              const err = r.events.find((e) => e.event === 'error');
+              return err
+                ? String((err.data as { code?: string }).code)
+                : r.status >= 400
+                  ? `HTTP_${r.status}`
+                  : null;
+            }
           }
         });
         out = {

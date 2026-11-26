@@ -35,7 +35,8 @@ export interface EvalCase {
     | { kind: 'concept'; conceptId: string }
     | { kind: 'followup'; on: EvalCase['request'] & { kind: 'explain' }; text: string }
     | { kind: 'assess'; on: EvalCase['request'] & { kind: 'explain' }; format: 'choice' | 'open' }
-    | { kind: 'grade'; on: EvalCase['request'] & { kind: 'explain' }; answer: string };
+    | { kind: 'grade'; on: EvalCase['request'] & { kind: 'explain' }; answer: string }
+    | { kind: 'ask'; text: string };
   expect: {
     mustCite: Cite[];
     mustMention: string[];
@@ -163,6 +164,17 @@ export const EVAL_CASES: EvalCase[] = [
       answer: 'login awaits findUserByEmail with the request email and answers 401 when no user is found.',
     },
     expect: { mustCite: [], mustMention: [], mustNotMention: NOTES_API_FICTION },
+  },
+  {
+    id: 'ask-notes-api-login',
+    capability: 'ask_repo',
+    repo: 'acme/notes-api',
+    request: { kind: 'ask', text: 'How does login find the user?' },
+    expect: {
+      mustCite: [{ path: 'src/controllers/authController.js', from: 1, to: 12 }],
+      mustMention: [],
+      mustNotMention: NOTES_API_FICTION,
+    },
   },
   {
     id: 'summary-notes-api',

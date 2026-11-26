@@ -33,6 +33,13 @@ export const ExplainRequestSchema = z.object({
 });
 export type ExplainRequest = z.infer<typeof ExplainRequestSchema>;
 
+/** A question about the whole repository (no code selected). */
+export const AskRepoRequestSchema = z.object({
+  question: z.string().trim().min(3).max(1000),
+  depth: DepthSchema.default('default'),
+});
+export type AskRepoRequest = z.infer<typeof AskRepoRequestSchema>;
+
 export const MessageRequestSchema = z
   .object({
     intent: z.enum(['followup', 'simpler', 'deeper', 'concept']),

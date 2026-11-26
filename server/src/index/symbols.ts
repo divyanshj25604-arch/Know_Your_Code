@@ -177,12 +177,17 @@ export async function symbolsInFile(
   snapshotId: string,
   path: string,
   kinds: string[],
-): Promise<(SymbolRef & { startCol: number; endCol: number })[]> {
+): Promise<(SymbolRef & { startCol: number; endCol: number; topLevel: boolean })[]> {
   const r = await db.query<SymbolDbRow>(
     `${SYMBOL_SELECT} WHERE s.snapshot_id=$1 AND f.path=$2 AND s.kind = ANY($3::text[]) ORDER BY s.start_line, s.start_col`,
     [snapshotId, path, kinds],
   );
-  return r.rows.map((x) => ({ ...toRef(x), startCol: x.start_col, endCol: x.end_col }));
+  return r.rows.map((x) => ({
+    ...toRef(x),
+    startCol: x.start_col,
+    endCol: x.end_col,
+    topLevel: x.parent_symbol_id === null,
+  }));
 }
 
 /** Most-used functions/classes by inbound call + reference + route edges (starting points, docs/01 FR-OVR-03). */

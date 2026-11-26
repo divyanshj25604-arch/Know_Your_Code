@@ -32,6 +32,7 @@ export type {
   UnresolvedReason,
 } from './analysis/types';
 export { classifySelection, lineStarts, toOffset, type Classified } from './analysis/classify';
+export { classifyByOutline, type OutlineSymbol } from './analysis/classifyOutline';
 export { buildOverview, type OverviewInput } from './analysis/overview';
 export { detectConcepts } from './analysis/concepts';
 export {
@@ -103,5 +104,11 @@ export {
   type RetrievalIntent,
 } from './retrieval/planner';
 export { MemoryGraphStore, byOutbound, cmpId } from './retrieval/memoryStore';
+export {
+  planRepoQuestion,
+  questionWords,
+  type RepoQuestionRequest,
+  type RepoQuestionStore,
+} from './retrieval/repoQuestion';
 
 export { edgeClaims, verifyClaims, verifyLines, verifyRefs, type VerifyStats } from './ai/verify';

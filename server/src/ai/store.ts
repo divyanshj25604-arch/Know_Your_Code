@@ -263,6 +263,84 @@ export async function snapshotFacts(db: Db, snapshotId: string) {
   return f ? { frameworks: f.frameworks, languages: f.languages } : null;
 }
 
+/** Short, factual project lines for repository questions: stack, languages, entry points, modules and flows. */
+export async function repoFacts(db: Db, snapshotId: string): Promise<string[]> {
+  const r = await db.query<{
+    overview: {
+      facts?: {
+        languages?: Record<string, number>;
+        stack?: { name: string; status: string; category: string }[];
+        frameworks?: string[];
+        entryPoints?: string[];
+        fileCount?: number;
+      };
+      summary?: { status: string; text?: string };
+    } | null;
+  }>('SELECT overview FROM snapshots WHERE id=$1', [snapshotId]);
+  const f = r.rows[0]?.overview?.facts;
+  const out: string[] = [];
+  if (f?.languages) out.push(`languages (file counts): ${JSON.stringify(f.languages)}`);
+  if (f?.stack?.length)
+    out.push(
+      `technologies: ${f.stack
+        .slice(0, 16)
+        .map((t) => `${t.name} (${t.category}, ${t.status})`)
+        .join(', ')}`,
+    );
+  else if (f?.frameworks?.length) out.push(`technologies: ${f.frameworks.join(', ')}`);
+  if (f?.entryPoints?.length) out.push(`entry points: ${f.entryPoints.join(', ')}`);
+  const mods = await db.query<{ name: string; root: string; files: number }>(
+    `SELECT m.name, m.root_path AS root, count(mf.file_id)::int AS files
+       FROM modules m LEFT JOIN module_files mf ON mf.module_id = m.id
+      WHERE m.snapshot_id=$1 GROUP BY m.id, m.name, m.root_path ORDER BY files DESC LIMIT 12`,
+    [snapshotId],
+  );
+  if (mods.rows.length)
+    out.push(`modules: ${mods.rows.map((m) => `${m.name} (${m.root || '/'}, ${m.files} files)`).join(', ')}`);
+  // Each route with what runs in front of it and its handler (recognised framework patterns, stored by analysis).
+  const steps = await db.query<{
+    name: string;
+    kind: string;
+    label: string;
+    path: string | null;
+    line: number | null;
+  }>(
+    `SELECT f.name, st.kind, st.label, fi.path, st.line
+       FROM flows f JOIN flow_steps st ON st.flow_id = f.id LEFT JOIN files fi ON fi.id = st.file_id
+      WHERE f.snapshot_id=$1 AND st.kind IN ('client','middleware','handler')
+      ORDER BY f.name, st.position LIMIT 200`,
+    [snapshotId],
+  );
+  const routes = new Map<string, { client: string[]; middleware: string[]; handler: string | null }>();
+  for (const s of steps.rows) {
+    const r = routes.get(s.name) ?? { client: [], middleware: [], handler: null };
+    const at = s.path ? ` (${s.path}${s.line ? `:${s.line}` : ''})` : '';
+    if (s.kind === 'middleware') r.middleware.push(s.label);
+    else if (s.kind === 'handler') r.handler = `${s.label}${at}`;
+    else r.client.push(`${s.label}${at}`);
+    routes.set(s.name, r);
+  }
+  const names = (
+    await db.query<{ name: string }>('SELECT name FROM flows WHERE snapshot_id=$1 ORDER BY name LIMIT 30', [
+      snapshotId,
+    ])
+  ).rows.map((x) => x.name);
+  if (names.length)
+    out.push(
+      `routes (pattern):\n${names
+        .map((n) => {
+          const r = routes.get(n);
+          if (!r) return `- ${n}`;
+          const mw = r.middleware.length ? ` → runs first: ${r.middleware.join(', ')}` : '';
+          const h = r.handler ? ` → handler ${r.handler}` : '';
+          const c = r.client.length ? ` ← called by ${r.client.slice(0, 2).join('; ')}` : '';
+          return `- ${n}${mw}${h}${c}`;
+        })
+        .join('\n')}`,
+    );
+  return out;
+}
+
 export async function summaryInputs(db: Db, snapshotId: string) {
   const snap = await db.query<{ overview: { facts: unknown; startingPoints: { path: string }[] } | null }>(
     'SELECT overview FROM snapshots WHERE id=$1',

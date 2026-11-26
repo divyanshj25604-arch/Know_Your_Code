@@ -119,6 +119,22 @@ export class FakeLlm implements LlmClient {
         uncertainty: [],
       };
     }
+    if (call.task === 'ask') {
+      // Cite the first declaration or text match the retrieval found, as a real model would be asked to.
+      const hit = /\[(?:DECLARATION|TEXT_MATCH)\] file: (\S+) lines (\d+)-/.exec(pack);
+      const q = ti.question ?? '';
+      return hit
+        ? {
+            text: `About "${q.slice(0, 80)}": the most relevant code is in ${hit[1]} at line ${hit[2]}.`,
+            refs: [{ path: hit[1]!, line: Number(hit[2]) }],
+            uncertainty: [],
+          }
+        : {
+            text: `The code I was shown doesn't answer "${q.slice(0, 80)}".`,
+            refs: [],
+            uncertainty: [{ text: 'No code matched the words of the question.' }],
+          };
+    }
     if (call.task === 'concept') {
       return {
         concept: ti.conceptId ?? 'concept',

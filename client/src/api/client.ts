@@ -350,6 +350,12 @@ export function createApiClient(
       onEvent: (m: SseMessage) => void,
       signal?: AbortSignal,
     ) => streamSse(t, '/api/v1/flows/explain', b, onEvent, signal),
+    askRepo: (
+      snapshotId: string,
+      b: { question: string; depth?: Depth },
+      onEvent: (m: SseMessage) => void,
+      signal?: AbortSignal,
+    ) => streamSse(t, `/api/v1/snapshots/${snapshotId}/ask`, b, onEvent, signal),
     bookmarks: (repositoryId: string) =>
       call<{ bookmarks: BookmarkView[] }>('GET', `/api/v1/repositories/${repositoryId}/bookmarks`),
     saveBookmark: (repositoryId: string, b: BookmarkRequest) =>

@@ -137,6 +137,7 @@ export function missingFields(capability: CapabilityId, payload: unknown): strin
     assess: ['question', 'explanation'],
     grade: ['verdict', 'feedback'],
     summarise_project: ['text'],
+    ask_repo: ['text'],
   };
   const missing = need[capability].filter((k) => !nonEmpty(k));
   if (capability === 'assess') {

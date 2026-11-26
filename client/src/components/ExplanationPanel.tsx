@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Depth } from '@kyc/contracts';
 import type { HistoryEntry, ThreadItem } from '../lib/expl';
 import { Inline } from '../lib/inline';
+import { RepoQuestion } from './explanation/RepoQuestion';
 import { CheckSection } from './explanation/CheckSection';
 import { ExplanationSections } from './explanation/ExplanationSections';
 import { FeedbackBar } from './FeedbackBar';
@@ -22,6 +23,9 @@ interface Props {
   depth: Depth;
   onDepth: (d: Depth) => void;
   onOpenRef: (path: string, line: number) => void;
+  /** Repository questions need the owner's account (share-link readers cannot ask). */
+  snapshotId?: string;
+  canAsk?: boolean;
 }
 
 function Thread({
@@ -154,7 +158,10 @@ function Ask({ disabled, onAsk }: { disabled: boolean; onAsk: (t: string) => voi
   );
 }
 
-export function ExplanationPanel({ ws, depth, onDepth, onOpenRef }: Props) {
+export function ExplanationPanel({ ws, depth, onDepth, onOpenRef, snapshotId, canAsk = false }: Props) {
+  const repoQuestion = snapshotId ? (
+    <RepoQuestion snapshotId={snapshotId} depth={depth} onOpenRef={onOpenRef} canAsk={canAsk} />
+  ) : null;
   const entry: HistoryEntry | null = ws.entry;
   const ex = entry?.expl ?? null;
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -177,6 +184,7 @@ export function ExplanationPanel({ ws, depth, onDepth, onOpenRef }: Props) {
           <li>Verified connections appear first: what calls it and what it calls.</li>
           <li>Then a plain-language explanation, with every claim linked to a file and line.</li>
         </ol>
+        {repoQuestion}
       </aside>
     );
   }
@@ -340,6 +348,7 @@ export function ExplanationPanel({ ws, depth, onDepth, onOpenRef }: Props) {
           />
         </>
       )}
+      {ex.status !== 'streaming' && repoQuestion}
     </aside>
   );
 }

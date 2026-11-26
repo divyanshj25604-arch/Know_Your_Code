@@ -49,10 +49,22 @@ const EnvSchema = z.object({
   COOKIE_SECURE: emptyToUndefined(bool.optional()),
 
   // AI
-  LLM_PROVIDER: z.enum(['anthropic', 'fake', 'groq']).default('anthropic'),
+  // anthropic | groq | ollama (local, free) | openrouter | gemini | openai_compat (any OpenAI-compatible server) | fake
+  LLM_PROVIDER: z
+    .enum(['anthropic', 'fake', 'groq', 'ollama', 'openrouter', 'gemini', 'openai_compat'])
+    .default('anthropic'),
   ANTHROPIC_API_KEY: emptyToUndefined(z.string().min(1).optional()),
   GROQ_API_KEY: emptyToUndefined(z.string().min(1).optional()),
   GROQ_API_BASE: z.string().url().default('https://api.groq.com/openai/v1'),
+  OLLAMA_API_BASE: z.string().url().default('http://127.0.0.1:11434/v1'),
+  OPENROUTER_API_KEY: emptyToUndefined(z.string().min(1).optional()),
+  OPENROUTER_API_BASE: z.string().url().default('https://openrouter.ai/api/v1'),
+  GEMINI_API_KEY: emptyToUndefined(z.string().min(1).optional()),
+  GEMINI_API_BASE: z.string().url().default('https://generativelanguage.googleapis.com/v1beta/openai'),
+  OPENAI_COMPAT_API_BASE: emptyToUndefined(z.string().url().optional()),
+  OPENAI_COMPAT_API_KEY: emptyToUndefined(z.string().min(1).optional()),
+  // Sent as reasoning_effort to OpenAI-compatible providers ("none" keeps a local thinking model fast).
+  LLM_REASONING_EFFORT: emptyToUndefined(z.enum(['none', 'low', 'medium', 'high']).optional()),
   MODEL_FAST: z.string().default('claude-haiku-5-5'),
   MODEL_STRONG: z.string().default('claude-sonnet-5-5'),
   // Prices are configuration, not facts baked into code: the defaults are placeholders for development and tests.
@@ -187,15 +199,28 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, opts: LoadConfi
     throw new ConfigError(`Invalid configuration:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
   }
   const c = parsed.data;
-  if (c.LLM_PROVIDER === 'groq') {
-    // No built-in Groq model defaults (P4.5): Groq retires models (the former defaults llama-3.1-8b-instant and
-    // llama-3.3-70b-versatile were shut down on 2026-08-16), so the operator names current ones explicitly.
+  if (c.LLM_PROVIDER !== 'anthropic' && c.LLM_PROVIDER !== 'fake') {
+    // No built-in model defaults outside Anthropic (P4.5): providers retire models (Groq's former defaults were
+    // shut down on 2026-08-16) and local models are whatever the operator pulled, so names are explicit.
+    const name = {
+      groq: 'Groq',
+      ollama: 'Ollama',
+      openrouter: 'OpenRouter',
+      gemini: 'Gemini',
+      openai_compat: 'provider',
+    }[c.LLM_PROVIDER];
+    const where =
+      c.LLM_PROVIDER === 'groq'
+        ? 'see console.groq.com/docs/models'
+        : "check the provider's current model list";
     for (const k of ['MODEL_FAST', 'MODEL_STRONG'] as const)
       if (!env[k] || c[k].startsWith('claude-'))
         problems.push(
-          `${k} must name a current Groq model when LLM_PROVIDER=groq (see console.groq.com/docs/models)`,
+          `${k} must name a current ${name} model when LLM_PROVIDER=${c.LLM_PROVIDER} (${where})`,
         );
   }
+  if (c.LLM_PROVIDER === 'openai_compat' && !c.OPENAI_COMPAT_API_BASE)
+    problems.push('OPENAI_COMPAT_API_BASE is required when LLM_PROVIDER=openai_compat');
   if (c.NODE_ENV === 'production') {
     if (!c.COOKIE_SECRET) problems.push('COOKIE_SECRET is required in production (>= 16 chars)');
     else if (c.COOKIE_SECRET === DEV_COOKIE_SECRET)
@@ -206,6 +231,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, opts: LoadConfi
     if (c.LLM_PROVIDER === 'groq' && !c.GROQ_API_KEY) {
       problems.push('GROQ_API_KEY is required in production when LLM_PROVIDER=groq');
     }
+    if (c.LLM_PROVIDER === 'openrouter' && !c.OPENROUTER_API_KEY)
+      problems.push('OPENROUTER_API_KEY is required in production when LLM_PROVIDER=openrouter');
+    if (c.LLM_PROVIDER === 'gemini' && !c.GEMINI_API_KEY)
+      problems.push('GEMINI_API_KEY is required in production when LLM_PROVIDER=gemini');
     if (c.DAILY_SPEND_CAP_USD > 0 && c.AI_USER_DAILY_BUDGET_USD >= c.DAILY_SPEND_CAP_USD) {
       problems.push(
         'AI_USER_DAILY_BUDGET_USD must be below DAILY_SPEND_CAP_USD in production, so one user cannot exhaust the global AI budget',

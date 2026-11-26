@@ -6,6 +6,7 @@ import {
   ExplainRequestSchema,
   FlowExplainRequestSchema,
   MessageRequestSchema,
+  AskRepoRequestSchema,
 } from '@kyc/contracts';
 import { KycError } from '@kyc/core';
 import { parse } from './validate';
@@ -89,6 +90,33 @@ export function registerAiRoutes(app: FastifyInstance, svc: Services) {
     } catch (e) {
       if (!(e instanceof KycError))
         req.log.error({ err: { message: (e as Error).message, stack: (e as Error).stack } }, 'flow failed');
+      sse.emitError(e);
+    } finally {
+      sse.end();
+    }
+  });
+
+  /** A question about the whole repository (ask_repo capability), answered from targeted retrieval. */
+  app.post('/api/v1/snapshots/:id/ask', async (req, reply) => {
+    const { id } = parse(IdParam, req.params);
+    const body = parse(AskRepoRequestSchema, req.body);
+    const { userId: ownerId } = await identity.require(req, reply);
+    limiter.check('followup', ownerId, config.RATE_FOLLOWUPS_PER_HOUR, 3600_000);
+    const snap = await getSnapshot(db, id);
+    if (!snap) throw new KycError('NOT_FOUND');
+    if (snap.ownerId !== ownerId)
+      throw new KycError('NOT_OWNER', 'Only the account that imported this repository can ask about it.');
+    assertUsable(snap);
+    const sse = openSse(req, reply);
+    try {
+      await ai.streamAsk(
+        { ownerId, snapshotId: id, question: body.question, depth: body.depth },
+        sse.emit,
+        sse.signal,
+      );
+    } catch (e) {
+      if (!(e instanceof KycError))
+        req.log.error({ err: { message: (e as Error).message, stack: (e as Error).stack } }, 'ask failed');
       sse.emitError(e);
     } finally {
       sse.end();
