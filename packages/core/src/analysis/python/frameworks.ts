@@ -387,6 +387,30 @@ export function extractPythonRoutes(ctx: PyCtx, r: Resolver): ExpressModel {
   }
 
   djangoRoutes(ctx, r, model, refFor, tagHandler);
+  // Route registrations as graph edges (like the Express analyser's route_handler edges), so a handler's
+  // "called by / used by" shows the route that runs it.
+  const seen = new Set<string>();
+  for (const route of model.routes) {
+    const h = route.handlers.at(-1);
+    if (!h?.symbolKey || h.factory) continue;
+    const target = ctx.symbols.find((s) => s.key === h.symbolKey);
+    if (!target) continue;
+    const k = `${route.path}:${route.line}:${route.method}:${h.symbolKey}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    ctx.edges.push({
+      type: 'route_handler',
+      sourceKey: null,
+      sourcePath: route.path,
+      targetKey: target.key,
+      targetPath: target.path,
+      targetExternal: null,
+      line: route.line,
+      provenance: 'pattern',
+      reason: null,
+      meta: { method: route.method, path: route.routePath ?? '(dynamic)' },
+    });
+  }
   return model;
 }
 

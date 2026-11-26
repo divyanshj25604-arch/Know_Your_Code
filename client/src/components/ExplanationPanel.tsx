@@ -207,6 +207,7 @@ export function ExplanationPanel({ ws, depth, onDepth, onOpenRef, snapshotId, ca
             Explain this
           </button>
         )}
+        {repoQuestion}
       </aside>
     );
   }

@@ -302,8 +302,8 @@ export function GraphPanel({
   // "/" focuses the search from anywhere in the graph panel (not while typing elsewhere).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement | null;
       if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const el = e.target instanceof HTMLElement ? e.target : null;
       if (
         el &&
         (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.closest('.cm-editor'))
@@ -375,6 +375,13 @@ export function GraphPanel({
 
   const empty = (() => {
     if (loading || error || (shown && shown.nodes.length > 0)) return null;
+    if (filter.trim() && built && built.nodes.length > 0)
+      return (
+        <p className="small muted">
+          Nothing in this graph is named “{filter.trim()}”.
+          {found?.length ? ' Pick a declaration from the repository results under the search box.' : ''}
+        </p>
+      );
     if (view === 'architecture' && drill.level === 'app' && arch.data && !arch.data.available)
       return (
         <EmptyState title="No architecture map for this snapshot">

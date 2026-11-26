@@ -86,16 +86,23 @@ export function RepoQuestion({
         <label className="sr-only" htmlFor="rq-input">
           Your question about the repository
         </label>
-        <input
+        <textarea
           id="rq-input"
-          className="input"
+          rows={2}
           value={text}
           maxLength={1000}
           placeholder="e.g. Where are users saved?"
           onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              const q = text.trim();
+              if (q.length >= 3 && state !== 'busy') void ask(q);
+            }
+          }}
         />
         <button type="submit" className="btn" disabled={state === 'busy' || text.trim().length < 3}>
-          Ask
+          Get answer
         </button>
       </form>
       <p className="small muted">

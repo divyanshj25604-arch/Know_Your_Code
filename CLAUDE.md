@@ -7,7 +7,8 @@ changelog at the bottom.
 ## Product in one paragraph
 
 Know Your Code is a learning-first codebase understanding platform, complemented by AI (not a chatbot with a codebase
-attached). MVP direction: **desktop frontend + cloud runtime + shared core**; the local runtime is deferred. The MVP has six
+attached). MVP direction: **desktop frontend + cloud runtime + shared core**; the local runtime is deferred. Languages: JavaScript,
+TypeScript and Python (locked product decision). The MVP has six
 learning levels: project understanding, application understanding, concept understanding, guided code exploration,
 interactive understanding, knowledge validation. Users can follow guided learning and also explore freely, and exploring
 must never reset their learning progress.
@@ -39,6 +40,7 @@ All documentation lives in [`project-docs/`](project-docs/). Nothing else in the
 | `18_UX_Flow_and_Information_Architecture.md`            | Personas and jobs, ranked UX audit, journeys A–E, information architecture, navigation model (three-pane rule), design-system summary, UX decisions                   |
 | `19_UX_Implementation_Report.md`                        | UX and brand pass: screens and components changed, brand compliance table, journeys, preserved flows, responsive/a11y, tests, limitations (visual review done in 20)  |
 | `20_Product_Direction_Realignment_Report.md`            | Realignment with the original PRD: requirement map, graph workspace (data inventory, what is verified vs derived), ZIP import, notes, tests, visual review, limits    |
+| `21_Functionality_Overhaul_Report.md`                   | Functionality overhaul: gap checklist, Python/Fastify/Flask/FastAPI/Django adapters, provider-neutral AI, repository questions, real repos and local-model eval       |
 | `product-direction/ORIGINAL-PRD.md`                     | Original product requirements, UX and UI specification v1.0: vision, seven modules, MVP scope, journey, Explain This Line, visualisation, brand, acceptance criteria  |
 | `product-direction/reference-sketches/*.png`            | Wireframe sketches for the PRD: `landing-and-import.png`, `explore-workspace.png` (no analysis-progress sketch is in the repo)                                        |
 
@@ -85,6 +87,11 @@ The previous `docs/` folder (product blueprint 00–14, 99, `docs/implementation
   explanation (see `20`). Graphs draw only stored or deterministically aggregated relationships; database access is
   shown as Likely (inferred from the package name); unresolved calls are "Not sure" nodes with the reason.
 - Confidence wording is the kit's: Verified (parser), Likely (pattern match or model reading with citations), Not sure.
+- Python is analysed by a Tree-sitter adapter (`packages/core/src/analysis/python/`); the server worker loads the WASM
+  grammar (`server/src/analysis/python.ts`) and injects a `parse` function, so core stays runtime-free. Web frameworks
+  (Express, Fastify, Flask, FastAPI, Django) all produce the one route model in `analysis/express.ts`, which drives flows.
+- AI providers are configuration: `anthropic`, or the OpenAI-compatible client (`ai/openaiCompat.ts`) for `ollama`
+  (local, free), `openrouter`, `gemini`, `groq`, `openai_compat`. Never call a provider outside the executor.
 - Import: public GitHub URLs or a ZIP upload (`POST /api/v1/uploads`, raw bytes, same job and limits; archive held in
   `snapshot_uploads` until a terminal status). Private repositories and per-user GitHub tokens stay out of scope.
 - Reuse as-is: ingestion (`server/src/ingestion/*`), worker host (`analysis/runner.ts`), selection classifier, migrations,
@@ -96,7 +103,8 @@ The previous `docs/` folder (product blueprint 00–14, 99, `docs/implementation
 ## Repository layout (current code)
 
 - `packages/contracts/` — shared TS types, Zod schemas, error codes (`@kyc/contracts`).
-- `packages/core/` — runtime-free logic (`@kyc/core`): analyser, stable symbol keys, selection classifier, overview,
+- `packages/core/` — runtime-free logic (`@kyc/core`): analyser (JS/TS via ts-morph; Python via `analysis/python/`;
+  Fastify adapter `analysis/fastify.ts`), stable symbol keys, selection classifiers (`classify.ts`, `classifyOutline.ts`), overview,
   file filters, redaction, `KycError`, retrieval planner over `GraphStore` (`retrieval/`), reference and claim
   verifier (`ai/verify.ts`), module detection (`analysis/modules.ts`), concept detectors (`analysis/concepts.ts`),
   Express adapter and request-flow discovery (`analysis/express.ts`, `analysis/flows.ts`), learning-path generator
@@ -140,6 +148,7 @@ npm run build        # client/dist + server/dist
 npm start            # node server/dist/server.js (set NODE_ENV=production explicitly in deploys)
 npm run db:migrate   # apply SQL migrations
 npm run eval -w server                 # AI evaluation on the test provider (free); eval:live is gated (P0.2)
+MODEL_FAST=qwen3.5:9b MODEL_STRONG=qwen3.5:9b EVAL_DATABASE_URL=postgres://localhost/kyc_eval npm run eval -w server -- --provider ollama   # free local real-model eval
 npm run ai:usage -w server             # AI usage per day/capability/model from the cost ledger
 npm run dev -w @kyc/desktop            # desktop shell against the local API (needs Rust)
 KYC_DESKTOP_API_ORIGINS=https://… npm run build -w @kyc/desktop   # desktop release build (unsigned without keys)
@@ -155,12 +164,15 @@ scripts/db-backup.sh / db-restore.sh   # logical backup; restore into an empty d
 - Branch in use: `V1_KYC` (main branch for PRs: `main`). Do not commit or push unless asked.
 - Never read or print values from `.env`; refer to variables by name only.
 - Do not make billable AI calls (live tests, smoke `--ai`) without explicit approval.
-- Known traps: real-model AI is still unverified (T1, P0.2), including streaming and thinking-aware token sizes;
+- Known traps: real-model AI is unverified on the production provider (T1, P0.2); a local Ollama model passed the 12-case
+  eval on 2026-11-26 (see 21), which checks the pipeline, not that provider; thinking-aware token sizes;
   object-method `qualifiedName` doubling (T15). Resolved in Phase 1: S1 (bundled build requires explicit
   `NODE_ENV=production`), S2 (snapshot reads authorised), S3 (accounts), S6, S7, T2, T3, T6, T9, T13, T14.
 - The built server (`npm start`) refuses to start unless `NODE_ENV=production` is set; use `npm run dev` locally.
 - Analysis output changed in Phase 3 (`ANALYSER_VERSION` `core-3`): snapshots analysed earlier have no concept tags or
-  flows until re-imported (the flows API reports `available: false`).
+  flows until re-imported (the flows API reports `available: false`). `core-4` (2026-11-26) adds Python, Fastify and
+  Python framework routes: re-import to get them.
+- The static file server indexes `client/dist` at start-up: restart the server after rebuilding the client.
 - Every model call reserves budget first (`reserveBudget` in `ai/cost.ts`); never call a provider outside the executor.
   Production with a real provider needs explicit `MODEL_*_USD_PER_MTOK` prices; Groq needs explicit model names.
 - The eval harness empties its database: it refuses names without `_test`/`_eval`. Never point it at real data.
@@ -188,6 +200,7 @@ Phases and task IDs are defined in section 7 of `00_Engineering_Decision_Documen
 | 2 — Restructure                  | P2.1 learner state, P2.2 app shell, P2.3 AI registry, P2.4 retrieval planner                                           | **Done** 2026-11-12, awaiting review; P2.3 real-model criteria blocked on P0.2 (see `10_Phase_2_Completion_Report.md`)       |
 | 3 — Six levels                   | P3.1 architecture, P3.2 flows, P3.3 concepts, P3.4 bookmarks/tours, P3.5 assessment, P3.6 walkthrough, P3.7 paths      | **Done** 2026-11-12, awaiting review; AI parts unverified on a real model until P0.2 (see `11_Phase_3_Completion_Report.md`) |
 | 4 — Ship                         | P4.1 desktop shell, P4.2 deploy + ops, P4.3 AI evaluation, P4.4 redaction, P4.5 Groq                                   | **Implemented** 2026-11-12, committed (not pushed); deploy, signing, live eval BLOCKED; P4.4 deferred (see 17)               |
+| Functionality overhaul           | Python, Fastify, Flask/FastAPI/Django routes, graph fixes, provider-neutral AI, repo questions, honest UI states       | **Implemented** 2026-11-26, committed (not pushed); local-model eval 12/12; production-provider P0.2 still open (see 21)     |
 
 ## Changelog
 
@@ -226,3 +239,9 @@ Phases and task IDs are defined in section 7 of `00_Engineering_Decision_Documen
   marked used (imported by analysed code) or declared (only listed), with category, declaring manifests and import
   counts (`packages/core/src/analysis/stack.ts`, `Overview.facts.stack`/`manifests`); `facts.frameworks` keeps its
   shape for older clients and the AI context. Entry points are also read from sub-package manifests.
+- 2026-11-26 — Functionality overhaul (committed, not pushed): Python analysis on Tree-sitter with Flask, FastAPI and
+  Django routes; Fastify adapter; Python manifests in the stack; every graph edge selectable with evidence, code→graph
+  sync fix, repository-wide symbol search; OpenAI-compatible AI client (Ollama, OpenRouter, Gemini, Groq) and the
+  `ask_repo` capability; Python selection classifier; client retry/loading/honest-progress fixes; graph state kept per
+  tab. Verified on six real public repositories and a local real-model evaluation. Added
+  `21_Functionality_Overhaul_Report.md`; updated `00` (status, P0.2, defer list) and `01`.

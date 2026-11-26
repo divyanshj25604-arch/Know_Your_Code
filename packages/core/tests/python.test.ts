@@ -140,6 +140,17 @@ describe('Python analysis: Flask + React fixture', () => {
     const call = get.steps.find((s) => s.label === 'UserService.find')!;
     expect(call).toMatchObject({ provenance: 'verified', path: 'app/services/user_service.py' });
     expect(flows.map((f) => f.name)).toContain('POST /api/users');
+    // The registration is an edge too, so the handler's "used by" shows its route.
+    expect(
+      r.edges.find(
+        (e) => e.type === 'route_handler' && e.targetKey === 'app/routes/users.py#function:get_user',
+      ),
+    ).toMatchObject({
+      sourcePath: 'app/routes/users.py',
+      line: 9,
+      provenance: 'pattern',
+      meta: { method: 'GET', path: '/<int:user_id>'.replace('<int:user_id>', ':user_id') },
+    });
   });
 });
 

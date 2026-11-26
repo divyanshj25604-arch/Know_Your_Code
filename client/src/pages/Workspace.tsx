@@ -118,7 +118,18 @@ export function Workspace() {
       healthFailed={healthFailed}
       initial={initial.current}
       onUrl={(path, line) =>
-        setParams(path ? { path, ...(line ? { line: String(line) } : {}) } : {}, { replace: true })
+        setParams(
+          (prev) => {
+            // Keep other parameters (a share token above all); only the code location changes.
+            const next = new URLSearchParams(prev);
+            next.delete('path');
+            next.delete('line');
+            if (path) next.set('path', path);
+            if (path && line) next.set('line', String(line));
+            return next;
+          },
+          { replace: true },
+        )
       }
       onDeleted={() => nav('/', { replace: true })}
     />
@@ -638,6 +649,27 @@ function WorkspaceView({
 }
 
 /** Whether this track's place is being saved to the server (so a reload or another device resumes it). */
+/** useState mirrored into sessionStorage (this tab only); falls back to memory when storage is unavailable. */
+function useSessionState<T>(key: string, initial: T): [T, (v: T) => void] {
+  const [value, setValue] = useState<T>(() => {
+    try {
+      const raw = sessionStorage.getItem(key);
+      return raw ? (JSON.parse(raw) as T) : initial;
+    } catch {
+      return initial;
+    }
+  });
+  const set = (v: T) => {
+    setValue(v);
+    try {
+      sessionStorage.setItem(key, JSON.stringify(v));
+    } catch {
+      /* storage unavailable: memory only */
+    }
+  };
+  return [value, set];
+}
+
 function SaveStatus({ ws }: { ws: WorkspaceState }) {
   if (ws.persistence === 'error')
     return (
@@ -844,9 +876,10 @@ function Loaded({
   const learning = useWorkspace(target, 'learning');
   const exploration = useWorkspace(target, 'exploration', initial);
   const [guide, setGuide] = useLearnGuide(snap.repositoryId);
-  const [flowId, setFlowIdRaw] = useState<string | null>(null);
-  const [graphView, setGraphView] = useState<GraphView>('architecture');
-  const [drill, setDrill] = useState<Drill>({ level: 'app' });
+  // Where the learner is in the graph survives a reload of this tab (per-viewer convenience, not shared state).
+  const [flowId, setFlowIdRaw] = useSessionState<string | null>(`kyc:graph:${snap.id}:flow`, null);
+  const [graphView, setGraphView] = useSessionState<GraphView>(`kyc:graph:${snap.id}:view`, 'architecture');
+  const [drill, setDrill] = useSessionState<Drill>(`kyc:graph:${snap.id}:drill`, { level: 'app' });
   const setFlowId = (id: string | null) => {
     setFlowIdRaw(id);
     if (id) setGraphView('flows');

@@ -2,6 +2,8 @@
 
 *As of 2026-11-11 · branch `V1_KYC`, HEAD `b10a2f5`*
 
+> **Status 2026-11-26 (functionality overhaul, see [21_Functionality_Overhaul_Report.md](21_Functionality_Overhaul_Report.md)):** Python is now a supported language (Tree-sitter adapter with Flask, FastAPI and Django routes), Fastify joins Express in the route model, AI providers are provider-neutral (Ollama, OpenRouter, Gemini, Groq, Anthropic), and a first real-model evaluation ran on a local model (Ollama `qwen3.5:9b`, 12/12 cases). P0.2 on the production provider is still open. The defer list in section 8 is updated accordingly.
+>
 > **Status 2026-11-12:** Phase 4 implemented and verified locally; deployment, signing and live-model evaluation are blocked on credentials and P0.2 (see section 7 and [17_Phase_4_Final_Completion_Report.md](17_Phase_4_Final_Completion_Report.md)). Phase 1 (P1.1–P1.6) and the Phase 0 prerequisites P0.1, P0.3 and P0.4 are implemented and verified; P0.2 (real-model baseline) has not been run (it needs approved spend). Sections 1–5 analyse the code at `b10a2f5` and are kept as that record; section 5 ends with the post-Phase-1 status of each affected risk, and section 7 records the implementation decisions. Full evidence: [09_Phase_1_Completion_Report.md](09_Phase_1_Completion_Report.md). Brand requirements: [08_Brand_Identity_Requirements.md](08_Brand_Identity_Requirements.md).
 
 **Decision: keep this repository and reshape it.** Keep ingestion, the compiler-backed analyser, the worker host, the reference verifier and the UI primitives. Refactor persistence, retrieval, the AI service, the job pipeline, the workspace state and the API client around a shared core package. Build the learning layer (flows, paths, lessons, missions, progress, assessment) on top. The shortest MVP path starts with three things: security defaults, a stable code identity, and a durable learner identity that is not tied to 7-day snapshots.
@@ -355,7 +357,7 @@ Phase 1 is the bottleneck: identity, stable keys and the learner schema must lan
 - **Walkthrough (Level 5):** static, over stored flow steps; nothing is executed. Narration attaches only through a step's edge id.
 - **Learning paths:** generated deterministically in core from the architecture map, concept index and flows, not stored. Missions and checks are graded on the server; progress lives in `learning_progress`, keyed by durable item ids (migration 013).
 
-**P0.2 status:** deferred to the tech team, which will run it after Phase 4's unblocked tasks. P4.3 and all real-model verification wait for it.
+**P0.2 status:** deferred to the tech team for the production provider (it needs approved spend). On 2026-11-26 the evaluation harness ran against a free local model (Ollama `qwen3.5:9b`): 12/12 cases passed, schema-failure and invalid-citation rates 0 (report summarised in [21](21_Functionality_Overhaul_Report.md)). This is evidence for the pipeline (schemas, citation verification, streaming) on a real model, not for the production provider's quality.
 
 **Phase 3 — The six learning levels**
 
@@ -403,10 +405,10 @@ Protecting the tested parts, and refusing infrastructure the MVP does not need, 
 
 - Local runtime, offline mode and file watching (product decision; the core package keeps the door open) [A7].
 - Private repositories, GitLab and Bitbucket, until S2 and S4 are closed.
-- Languages beyond JS/TS; `.vue`, `.svelte` and `.astro` parsing [A2].
+- Languages beyond JavaScript, TypeScript and Python (Python added 2026-11-26 as a locked product decision); `.vue`, `.svelte` and `.astro` parsing [A2].
 - Real code execution for simulation. Level 5 ships as a static walkthrough over flow steps [A7].
-- Frameworks beyond Express and React in the first flow release (Fastify, Next.js, NestJS later) [A2].
-- Groq as a production provider [A5].
+- Frameworks beyond Express, Fastify, Flask, FastAPI, Django and React (Next.js, NestJS, Django REST framework routers later) [A2].
+- Choosing a production AI provider: the code is provider-neutral (OpenAI-compatible client plus Anthropic); the choice waits for P0.2 and pricing/terms review [A5].
 - Embeddings and semantic search. Improve symbol-aware lexical search first [A4].
 
 **Infrastructure we do not need yet:**

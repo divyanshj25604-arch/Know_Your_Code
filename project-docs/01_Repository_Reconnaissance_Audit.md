@@ -101,7 +101,7 @@ Ingestion, analysis and the data layer are implemented and tested on fixtures. T
 | `ingestion/github.ts` | `GitHubClient.probe`, `openTarball`, `getMeta`, `resolveSha` | Host-allowlisted fetch, manual redirects, size caps | Implemented, tested against a fake GitHub |
 | `ingestion/extract.ts`, `filter.ts` | `extractTarball`, `safeRelativePath`, `classifyPath` | Streaming untar, limits, skip reasons | Implemented, tested |
 | `privacy/redact.ts` | `redact`, `isSecretFile` | Masks secrets before storage | Implemented, tested |
-| `analysis/analyse.ts` (994 lines) | `analyse`, `handleImports`, `handleCalls`, `handleReferences`, `visit` | Symbols plus `imports`, `calls`, `references`, `route_handler` edges; unresolved reasons | Implemented, fixture-tested, JS/TS only |
+| `analysis/analyse.ts` (994 lines) | `analyse`, `handleImports`, `handleCalls`, `handleReferences`, `visit` | Symbols plus `imports`, `calls`, `references`, `route_handler` edges; unresolved reasons | Implemented, fixture-tested, JS/TS (Python has its own adapter since 2026-11-26: `analysis/python/`) |
 | `analysis/resolve.ts` | `classifySelection` | Classifies a text selection into a kind (AST level) | Implemented, tested |
 | `analysis/overview.ts` | `buildOverview` | Deterministic facts, entry points, frameworks | Implemented, indirect coverage only |
 | `index/*.ts` | `persistAnalysis`, `getRelations`, `resolveSelection`, snapshot CRUD | Data access layer, raw SQL | Implemented |
