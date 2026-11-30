@@ -80,7 +80,7 @@ Known gaps seen in these runs (Unverified elsewhere): routers built by chaining 
 
 ## 5. End-to-end verification
 
-**Automated (Verified):** `npm run typecheck`, `npx eslint .` and `npx prettier --check .` clean; `npm test` passes: core 158, server 388, client 76 (622 tests, up from 590). Playwright deterministic suite: E2E_RESULT.
+**Automated (Verified):** `npm run typecheck`, `npx eslint .` and `npx prettier --check .` clean; `npm test` passes: core 158, server 388, client 76 (622 tests, up from 590). Playwright deterministic suite (`npm run test:e2e`): 37/37 passed on the final code (1.8 min). One run on a loaded machine (6.4 min) had 3 timing failures in `modes.spec.ts` and `phase3.spec.ts`; those files passed on the rerun (12/12), and the full suite passed again.
 
 **Browser walk-through (Verified, 2026-11-26, built client on the API with the test AI provider):** imported `miguelgrinberg/microblog` from its GitHub URL in the UI; it landed on Project with the Python stack (flask, sqlalchemy, flask-login, …). In Explore:
 
